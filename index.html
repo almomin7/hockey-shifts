@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
+<!-- Disclosure: Vibe coded with Google AI Mode. -->
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#2b6cb0">
-  <title>Youth Hockey Shift Rotation</title>
+  <title>🏒 BYH Bench Manager</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #f4f6f8; color: #1a202c; }
     h1 { font-size: 1.5rem; text-align: center; margin-bottom: 16px; }
@@ -13,62 +14,84 @@
     .controls { display: flex; gap: 8px; margin-bottom: 12px; }
     input, select, button { padding: 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #cbd5e0; }
     input { flex: 1; }
-    button { background: #2b6cb0; color: white; border: none; font-weight: bold; cursor: pointer; }
+    button { background: #2b6cb0; color: white; border: none; font-weight: bold; cursor: pointer; user-select: none; }
     button:active { background: #2c5282; }
     button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
-    
-    /* Shift Navigation Buttons */
+    .scoreboard { display: flex; justify-content: space-around; align-items: center; text-align: center; background: #1a202c; color: white; padding: 14px 12px; border-radius: 10px; }
+    .score-box { flex: 1; }
+    .score-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: #a0aec0; font-weight: bold; }
+    .score-value { font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin: 4px 0; }
+    .score-divider { font-size: 1.5rem; color: #4a5568; font-weight: bold; }
+    .opp-controls { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+    .btn-opp-add { background: #e53e3e; padding: 4px 12px; font-size: 0.85rem; }
+    .btn-opp-sub { background: #4a5568; padding: 4px 10px; font-size: 0.85rem; }
+    .scoreboard-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid #edf2f7; }
+    .btn-reset { background: #edf2f7; color: #4a5568; padding: 6px 10px; font-size: 0.8rem; }
     .shift-actions { display: flex; gap: 8px; margin-top: 12px; }
     .btn-prev { flex: 1; padding: 16px; font-size: 1.1rem; background: #718096; }
-    .btn-prev:active:not(:disabled) { background: #4a5568; }
     .btn-next { flex: 2; padding: 16px; font-size: 1.2rem; background: #2f855a; }
-    .btn-next:active { background: #276749; }
-
-    /* Roster & Shuffle */
+    .ice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 12px 0; }
+    .player-badge { background: #ebf8ff; border: 2px solid #3182ce; color: #2b6cb0; padding: 12px 8px; border-radius: 8px; text-align: center; font-weight: bold; cursor: pointer; user-select: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+    .player-badge:active { transform: scale(0.96); background: #bee3f8; }
+    .goal-pill { background: #2b6cb0; color: white; font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; }
+    .tap-hint { font-size: 0.75rem; color: #718096; }
+    .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
     .roster-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .btn-shuffle { background: #805ad5; padding: 6px 12px; font-size: 0.9rem; }
-    .btn-shuffle:active { background: #6b46c1; }
-
-    .ice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin: 12px 0; }
-    .player-badge { background: #ebf8ff; border: 2px solid #3182ce; color: #2b6cb0; padding: 12px 8px; border-radius: 8px; text-align: center; font-weight: bold; }
-    .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
     .roster-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #edf2f7; }
+    .roster-right { display: flex; align-items: center; gap: 8px; }
+    .roster-goals { font-size: 0.85rem; font-weight: bold; color: #2b6cb0; background: #ebf8ff; padding: 4px 8px; border-radius: 6px; }
+    .btn-undo-goal { background: #a0aec0; padding: 4px 8px; font-size: 0.8rem; }
     .remove-btn { background: #e53e3e; padding: 4px 10px; font-size: 0.85rem; }
   </style>
 </head>
 <body>
+  <h1>🏒 BYH Bench Manager</h1>
 
-  <h1>🏒 Bench Shift Manager</h1>
-
-  <!-- Game Settings -->
   <div class="card">
-    <div class="controls" style="margin-bottom:0;">
-      <label for="skatersCount" style="align-self:center; font-weight:bold;">Skaters on Ice:</label>
-      <select id="skatersCount" onchange="handleCountChange()">
-        <option value="3">3v3 (Cross-Ice)</option>
-        <option value="4">4v4 (Half-Ice)</option>
-        <option value="5" selected>5v5 (Full-Ice)</option>
-      </select>
+    <div class="scoreboard">
+      <div class="score-box">
+        <div class="score-label">Us</div>
+        <div class="score-value" id="usScore">0</div>
+        <div style="font-size:0.75rem; color:#718096;">Tap player on ice</div>
+      </div>
+      <div class="score-divider">-</div>
+      <div class="score-box">
+        <div class="score-label">Opponent</div>
+        <div class="score-value" id="oppScore">0</div>
+        <div class="opp-controls">
+          <button class="btn-opp-sub" onclick="changeOppScore(-1)">-1</button>
+          <button class="btn-opp-add" onclick="changeOppScore(1)">+1 Goal</button>
+        </div>
+      </div>
+    </div>
+    <div class="scoreboard-footer">
+      <div>
+        <label for="skatersCount" style="font-weight:bold; font-size:0.9rem;">Format:</label>
+        <select id="skatersCount" onchange="handleCountChange()" style="padding:6px; font-size:0.9rem;">
+          <option value="3">3v3</option>
+          <option value="4">4v4</option>
+          <option value="5" selected>5v5</option>
+        </select>
+      </div>
+      <button class="btn-reset" onclick="resetGame()">🔄 New Game</button>
     </div>
   </div>
 
-  <!-- Live Shift Board -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <h2 style="margin:0; font-size:1.1rem;">🟢 On The Ice (Shift #<span id="shiftNum">1</span>)</h2>
+      <span class="tap-hint">Tap player to score 🚨</span>
     </div>
     <div id="onIce" class="ice-grid"></div>
-
     <h3 style="margin:12px 0 6px 0; font-size:0.95rem; color:#4a5568;">⏭️ Up Next</h3>
     <div id="upNext" class="ice-grid"></div>
-
     <div class="shift-actions">
       <button id="prevBtn" class="btn-prev" onclick="prevShift()">⬅️ Prev</button>
       <button class="btn-next" onclick="nextShift()">🔄 Next Shift</button>
     </div>
   </div>
 
-  <!-- Roster Management -->
   <div class="card">
     <div class="roster-header">
       <h2 style="margin:0; font-size:1.1rem;">Bench Roster (<span id="rosterCount">0</span>)</h2>
@@ -82,7 +105,17 @@
   </div>
 
   <script>
-    let roster = JSON.parse(localStorage.getItem('hockeyRoster')) || ['#4 Alex', '#7 Sam', '#9 Mia', '#11 Noah', '#15 Ava', '#19 Liam', '#22 Zoe', '#27 Ben'];
+    let saved = JSON.parse(localStorage.getItem('hockeyRoster'));
+    let roster = Array.isArray(saved)
+      ? saved.map(p => typeof p === 'string' ? { name: p, goals: 0 } : p)
+      : [
+          { name: '#4 Alex', goals: 0 }, { name: '#7 Sam', goals: 0 },
+          { name: '#9 Mia', goals: 0 }, { name: '#11 Noah', goals: 0 },
+          { name: '#15 Ava', goals: 0 }, { name: '#19 Liam', goals: 0 },
+          { name: '#22 Zoe', goals: 0 }, { name: '#27 Ben', goals: 0 }
+        ];
+
+    let oppGoals = parseInt(localStorage.getItem('hockeyOppGoals')) || 0;
     let pointer = 0;
     let shiftNumber = 1;
     let currentLine = [];
@@ -90,6 +123,7 @@
 
     function save() {
       localStorage.setItem('hockeyRoster', JSON.stringify(roster));
+      localStorage.setItem('hockeyOppGoals', oppGoals.toString());
     }
 
     function getSlice(start, count) {
@@ -108,11 +142,7 @@
     }
 
     function recordHistory() {
-      history.push({
-        line: [...currentLine],
-        pointer: pointer,
-        shiftNumber: shiftNumber
-      });
+      history.push({ line: [...currentLine], pointer: pointer, shiftNumber: shiftNumber });
     }
 
     function handleCountChange() {
@@ -120,27 +150,57 @@
       render();
     }
 
+    function scorePlayerGoal(player) {
+      player.goals++;
+      save();
+      render();
+    }
+
+    function adjustPlayerGoal(index, delta) {
+      if (roster[index].goals + delta >= 0) {
+        roster[index].goals += delta;
+        save();
+        render();
+      }
+    }
+
+    function changeOppScore(delta) {
+      if (oppGoals + delta >= 0) {
+        oppGoals += delta;
+        save();
+        render();
+      }
+    }
+
+    function resetGame() {
+      if (!confirm('Start a new game? This resets all goals to 0 and returns to Shift #1.')) return;
+      roster.forEach(p => p.goals = 0);
+      oppGoals = 0;
+      pointer = 0;
+      shiftNumber = 1;
+      history = [];
+      syncCurrentLine();
+      save();
+      render();
+    }
+
     function addPlayer() {
       const input = document.getElementById('playerName');
       const name = input.value.trim();
       if (name) {
-        roster.push(name);
+        roster.push({ name: name, goals: 0 });
         input.value = '';
-        if (currentLine.length < parseInt(document.getElementById('skatersCount').value)) {
-          syncCurrentLine();
-        }
+        if (currentLine.length < parseInt(document.getElementById('skatersCount').value)) syncCurrentLine();
         save();
         render();
       }
     }
 
     function removePlayer(index) {
-      const removedPlayer = roster[index];
+      const removed = roster[index];
       roster.splice(index, 1);
       if (pointer >= roster.length) pointer = 0;
-      if (currentLine.includes(removedPlayer)) {
-        syncCurrentLine();
-      }
+      if (currentLine.includes(removed)) syncCurrentLine();
       save();
       render();
     }
@@ -176,25 +236,79 @@
       shiftNumber = previous.shiftNumber;
       render();
     }
-
     function render() {
       const count = parseInt(document.getElementById('skatersCount').value);
+      document.getElementById('usScore').innerText = roster.reduce((sum, p) => sum + p.goals, 0);
+      document.getElementById('oppScore').innerText = oppGoals;
       document.getElementById('shiftNum').innerText = shiftNumber;
       document.getElementById('rosterCount').innerText = roster.length;
       document.getElementById('prevBtn').disabled = history.length === 0;
 
-      document.getElementById('onIce').innerHTML = currentLine.map(p => `<div class="player-badge">${p}</div>`).join('');
+      const onIceContainer = document.getElementById('onIce');
+      onIceContainer.innerHTML = '';
+      currentLine.forEach(player => {
+        const badge = document.createElement('div');
+        badge.className = 'player-badge';
+        badge.onclick = () => scorePlayerGoal(player);
 
+        const nameSpan = document.createElement('span');
+        nameSpan.innerText = player.name;
+        badge.appendChild(nameSpan);
+
+        if (player.goals > 0) {
+          const pill = document.createElement('span');
+          pill.className = 'goal-pill';
+          pill.innerText = '🚨 ' + player.goals;
+          badge.appendChild(pill);
+        }
+        onIceContainer.appendChild(badge);
+      });
+
+      const upNextContainer = document.getElementById('upNext');
+      upNextContainer.innerHTML = '';
       const nextStart = (pointer + count) % (roster.length || 1);
-      const upNext = getSlice(nextStart, count);
-      document.getElementById('upNext').innerHTML = upNext.map(p => `<div class="next-badge">${p}</div>`).join('');
+      getSlice(nextStart, count).forEach(player => {
+        const div = document.createElement('div');
+        div.className = 'next-badge';
+        div.innerText = player.name;
+        upNextContainer.appendChild(div);
+      });
 
-      document.getElementById('rosterList').innerHTML = roster.map((p, i) => `
-        <div class="roster-item">
-          <span>${p}</span>
-          <button class="remove-btn" onclick="removePlayer(${i})">Remove</button>
-        </div>
-      `).join('');
+      const rosterContainer = document.getElementById('rosterList');
+      rosterContainer.innerHTML = '';
+      roster.forEach((player, i) => {
+        const row = document.createElement('div');
+        row.className = 'roster-item';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.innerText = player.name;
+        row.appendChild(nameSpan);
+
+        const rightDiv = document.createElement('div');
+        rightDiv.className = 'roster-right';
+
+        const goalSpan = document.createElement('span');
+        goalSpan.className = 'roster-goals';
+        goalSpan.innerText = 'Goals: ' + player.goals;
+        rightDiv.appendChild(goalSpan);
+
+        if (player.goals > 0) {
+          const undoBtn = document.createElement('button');
+          undoBtn.className = 'btn-undo-goal';
+          undoBtn.innerText = '-1';
+          undoBtn.onclick = () => adjustPlayerGoal(i, -1);
+          rightDiv.appendChild(undoBtn);
+        }
+
+        const remBtn = document.createElement('button');
+        remBtn.className = 'remove-btn';
+        remBtn.innerText = 'Remove';
+        remBtn.onclick = () => removePlayer(i);
+        rightDiv.appendChild(remBtn);
+
+        row.appendChild(rightDiv);
+        rosterContainer.appendChild(row);
+      });
     }
 
     syncCurrentLine();
@@ -202,4 +316,3 @@
   </script>
 </body>
 </html>
-
