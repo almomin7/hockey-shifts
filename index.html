@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#2b6cb0">
+  <link rel="manifest" href="manifest.json">
   <title>Youth Hockey Shift Rotation</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -76,5 +77,11 @@
   </div>
 
   <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+  </script>
 </body>
 </html>
+

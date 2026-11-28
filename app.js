@@ -99,6 +99,35 @@ function addPlayer() {
   }
 }
 
+function startEditPlayer(index, nameSpan) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'edit-name-input';
+  input.value = roster[index].name;
+
+  let finished = false;
+  const finishEdit = (commit) => {
+    if (finished) return;
+    finished = true;
+    const updatedName = input.value.trim();
+    if (commit && updatedName) {
+      roster[index].name = updatedName;
+      save();
+    }
+    render();
+  };
+
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') finishEdit(true);
+    if (e.key === 'Escape') finishEdit(false);
+  };
+  input.onblur = () => finishEdit(true);
+
+  nameSpan.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
 function removePlayer(index) {
   const removed = roster[index];
   roster.splice(index, 1);
@@ -249,7 +278,9 @@ function render() {
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'player-name';
+    nameSpan.title = 'Tap to edit name';
     nameSpan.innerText = player.name;
+    nameSpan.onclick = () => startEditPlayer(i, nameSpan);
     row.appendChild(nameSpan);
 
     const rightDiv = document.createElement('div');

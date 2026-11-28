@@ -38,10 +38,12 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .tap-hint { font-size: 0.75rem; color: #718096; }
 .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
 
-/* Roster & Stats Controls */
+/* Roster & Inline Name Editing */
 .btn-shuffle { background: #805ad5; padding: 6px 12px; font-size: 0.9rem; }
 .roster-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #edf2f7; gap: 8px; }
-.player-name { font-weight: 600; }
+.player-name { font-weight: 600; cursor: pointer; border-bottom: 1px dashed #cbd5e0; padding: 2px 4px; border-radius: 4px; }
+.player-name:hover { background: #edf2f7; }
+.edit-name-input { font-size: 0.95rem; font-weight: 600; padding: 4px 8px; border: 2px solid #3182ce; border-radius: 6px; width: 130px; flex: none; }
 .roster-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .stat-group { display: flex; align-items: center; gap: 4px; background: #f7fafc; border: 1px solid #e2e8f0; padding: 3px 6px; border-radius: 6px; }
 .stat-label { font-size: 0.8rem; font-weight: bold; min-width: 44px; text-align: center; }
@@ -60,3 +62,4 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .btn-sheets:active { background: #276749; }
 .btn-md { background: #2d3748; }
 .btn-md:active { background: #1a202c; }
+
