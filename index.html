@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#2b6cb0">
+  <title>Youth Hockey Shift Rotation</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #f4f6f8; color: #1a202c; }
+    h1 { font-size: 1.5rem; text-align: center; margin-bottom: 16px; }
+    .card { background: white; padding: 16px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; }
+    input, select, button { padding: 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #cbd5e0; }
+    input { flex: 1; }
+    button { background: #2b6cb0; color: white; border: none; font-weight: bold; cursor: pointer; }
+    button:active { background: #2c5282; }
+    button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
+    
+    /* Shift Navigation Buttons */
+    .shift-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn-prev { flex: 1; padding: 16px; font-size: 1.1rem; background: #718096; }
+    .btn-prev:active:not(:disabled) { background: #4a5568; }
+    .btn-next { flex: 2; padding: 16px; font-size: 1.2rem; background: #2f855a; }
+    .btn-next:active { background: #276749; }
+
+    /* Roster & Shuffle */
+    .roster-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .btn-shuffle { background: #805ad5; padding: 6px 12px; font-size: 0.9rem; }
+    .btn-shuffle:active { background: #6b46c1; }
+
+    .ice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin: 12px 0; }
+    .player-badge { background: #ebf8ff; border: 2px solid #3182ce; color: #2b6cb0; padding: 12px 8px; border-radius: 8px; text-align: center; font-weight: bold; }
+    .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
+    .roster-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #edf2f7; }
+    .remove-btn { background: #e53e3e; padding: 4px 10px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+
+  <h1>🏒 Bench Shift Manager</h1>
+
+  <!-- Game Settings -->
+  <div class="card">
+    <div class="controls" style="margin-bottom:0;">
+      <label for="skatersCount" style="align-self:center; font-weight:bold;">Skaters on Ice:</label>
+      <select id="skatersCount" onchange="handleCountChange()">
+        <option value="3">3v3 (Cross-Ice)</option>
+        <option value="4">4v4 (Half-Ice)</option>
+        <option value="5" selected>5v5 (Full-Ice)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Live Shift Board -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="margin:0; font-size:1.1rem;">🟢 On The Ice (Shift #<span id="shiftNum">1</span>)</h2>
+    </div>
+    <div id="onIce" class="ice-grid"></div>
+
+    <h3 style="margin:12px 0 6px 0; font-size:0.95rem; color:#4a5568;">⏭️ Up Next</h3>
+    <div id="upNext" class="ice-grid"></div>
+
+    <div class="shift-actions">
+      <button id="prevBtn" class="btn-prev" onclick="prevShift()">⬅️ Prev</button>
+      <button class="btn-next" onclick="nextShift()">🔄 Next Shift</button>
+    </div>
+  </div>
+
+  <!-- Roster Management -->
+  <div class="card">
+    <div class="roster-header">
+      <h2 style="margin:0; font-size:1.1rem;">Bench Roster (<span id="rosterCount">0</span>)</h2>
+      <button class="btn-shuffle" onclick="randomizeRoster()">🔀 Shuffle</button>
+    </div>
+    <div class="controls">
+      <input type="text" id="playerName" placeholder="Name or # (e.g., #14 Leo)" onkeypress="if(event.key==='Enter') addPlayer()">
+      <button onclick="addPlayer()">Add</button>
+    </div>
+    <div id="rosterList"></div>
+  </div>
+
+  <script>
+    let roster = JSON.parse(localStorage.getItem('hockeyRoster')) || ['#4 Alex', '#7 Sam', '#9 Mia', '#11 Noah', '#15 Ava', '#19 Liam', '#22 Zoe', '#27 Ben'];
+    let pointer = 0;
+    let shiftNumber = 1;
+    let currentLine = [];
+    let history = [];
+
+    function save() {
+      localStorage.setItem('hockeyRoster', JSON.stringify(roster));
+    }
+
+    function getSlice(start, count) {
+      if (roster.length === 0) return [];
+      const result = [];
+      const limit = Math.min(count, roster.length);
+      for (let i = 0; i < limit; i++) {
+        result.push(roster[(start + i) % roster.length]);
+      }
+      return result;
+    }
+
+    function syncCurrentLine() {
+      const count = parseInt(document.getElementById('skatersCount').value);
+      currentLine = getSlice(pointer, count);
+    }
+
+    function recordHistory() {
+      history.push({
+        line: [...currentLine],
+        pointer: pointer,
+        shiftNumber: shiftNumber
+      });
+    }
+
+    function handleCountChange() {
+      syncCurrentLine();
+      render();
+    }
+
+    function addPlayer() {
+      const input = document.getElementById('playerName');
+      const name = input.value.trim();
+      if (name) {
+        roster.push(name);
+        input.value = '';
+        if (currentLine.length < parseInt(document.getElementById('skatersCount').value)) {
+          syncCurrentLine();
+        }
+        save();
+        render();
+      }
+    }
+
+    function removePlayer(index) {
+      const removedPlayer = roster[index];
+      roster.splice(index, 1);
+      if (pointer >= roster.length) pointer = 0;
+      if (currentLine.includes(removedPlayer)) {
+        syncCurrentLine();
+      }
+      save();
+      render();
+    }
+
+    function randomizeRoster() {
+      if (roster.length < 2) return;
+      recordHistory();
+      for (let i = roster.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [roster[i], roster[j]] = [roster[j], roster[i]];
+      }
+      pointer = 0;
+      syncCurrentLine();
+      save();
+      render();
+    }
+
+    function nextShift() {
+      if (roster.length === 0) return;
+      recordHistory();
+      const count = parseInt(document.getElementById('skatersCount').value);
+      pointer = (pointer + count) % roster.length;
+      shiftNumber++;
+      syncCurrentLine();
+      render();
+    }
+
+    function prevShift() {
+      if (history.length === 0) return;
+      const previous = history.pop();
+      currentLine = previous.line;
+      pointer = previous.pointer;
+      shiftNumber = previous.shiftNumber;
+      render();
+    }
+
+    function render() {
+      const count = parseInt(document.getElementById('skatersCount').value);
+      document.getElementById('shiftNum').innerText = shiftNumber;
+      document.getElementById('rosterCount').innerText = roster.length;
+      document.getElementById('prevBtn').disabled = history.length === 0;
+
+      document.getElementById('onIce').innerHTML = currentLine.map(p => `<div class="player-badge">${p}</div>`).join('');
+
+      const nextStart = (pointer + count) % (roster.length || 1);
+      const upNext = getSlice(nextStart, count);
+      document.getElementById('upNext').innerHTML = upNext.map(p => `<div class="next-badge">${p}</div>`).join('');
+
+      document.getElementById('rosterList').innerHTML = roster.map((p, i) => `
+        <div class="roster-item">
+          <span>${p}</span>
+          <button class="remove-btn" onclick="removePlayer(${i})">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    syncCurrentLine();
+    render();
+  </script>
+</body>
+</html>
+
