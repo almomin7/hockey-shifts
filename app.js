@@ -1,0 +1,210 @@
+let saved = JSON.parse(localStorage.getItem('hockeyRoster'));
+let roster = Array.isArray(saved)
+  ? saved.map(p => typeof p === 'string' ? { name: p, goals: 0 } : p)
+  : [
+      { name: '#4 Alex', goals: 0 }, { name: '#7 Sam', goals: 0 },
+      { name: '#9 Mia', goals: 0 }, { name: '#11 Noah', goals: 0 },
+      { name: '#15 Ava', goals: 0 }, { name: '#19 Liam', goals: 0 },
+      { name: '#22 Zoe', goals: 0 }, { name: '#27 Ben', goals: 0 }
+    ];
+
+let oppGoals = parseInt(localStorage.getItem('hockeyOppGoals')) || 0;
+let pointer = 0;
+let shiftNumber = 1;
+let currentLine = [];
+let history = [];
+
+function save() {
+  localStorage.setItem('hockeyRoster', JSON.stringify(roster));
+  localStorage.setItem('hockeyOppGoals', oppGoals.toString());
+}
+
+function getSlice(start, count) {
+  if (roster.length === 0) return [];
+  const result = [];
+  const limit = Math.min(count, roster.length);
+  for (let i = 0; i < limit; i++) {
+    result.push(roster[(start + i) % roster.length]);
+  }
+  return result;
+}
+
+function syncCurrentLine() {
+  const count = parseInt(document.getElementById('skatersCount').value);
+  currentLine = getSlice(pointer, count);
+}
+
+function recordHistory() {
+  history.push({ line: [...currentLine], pointer: pointer, shiftNumber: shiftNumber });
+}
+
+function handleCountChange() {
+  syncCurrentLine();
+  render();
+}
+
+function scorePlayerGoal(player) {
+  player.goals++;
+  save();
+  render();
+}
+
+function adjustPlayerGoal(index, delta) {
+  if (roster[index].goals + delta >= 0) {
+    roster[index].goals += delta;
+    save();
+    render();
+  }
+}
+
+function changeOppScore(delta) {
+  if (oppGoals + delta >= 0) {
+    oppGoals += delta;
+    save();
+    render();
+  }
+}
+
+function resetGame() {
+  if (!confirm('Start a new game? This resets all goals to 0 and returns to Shift #1.')) return;
+  roster.forEach(p => p.goals = 0);
+  oppGoals = 0;
+  pointer = 0;
+  shiftNumber = 1;
+  history = [];
+  syncCurrentLine();
+  save();
+  render();
+}
+
+function addPlayer() {
+  const input = document.getElementById('playerName');
+  const name = input.value.trim();
+  if (name) {
+    roster.push({ name: name, goals: 0 });
+    input.value = '';
+    if (currentLine.length < parseInt(document.getElementById('skatersCount').value)) syncCurrentLine();
+    save();
+    render();
+  }
+}
+
+function removePlayer(index) {
+  const removed = roster[index];
+  roster.splice(index, 1);
+  if (pointer >= roster.length) pointer = 0;
+  if (currentLine.includes(removed)) syncCurrentLine();
+  save();
+  render();
+}
+
+function randomizeRoster() {
+  if (roster.length < 2) return;
+  recordHistory();
+  for (let i = roster.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [roster[i], roster[j]] = [roster[j], roster[i]];
+  }
+  pointer = 0;
+  syncCurrentLine();
+  save();
+  render();
+}
+
+function nextShift() {
+  if (roster.length === 0) return;
+  recordHistory();
+  const count = parseInt(document.getElementById('skatersCount').value);
+  pointer = (pointer + count) % roster.length;
+  shiftNumber++;
+  syncCurrentLine();
+  render();
+}
+
+function prevShift() {
+  if (history.length === 0) return;
+  const previous = history.pop();
+  currentLine = previous.line;
+  pointer = previous.pointer;
+  shiftNumber = previous.shiftNumber;
+  render();
+}
+
+function render() {
+  const count = parseInt(document.getElementById('skatersCount').value);
+  document.getElementById('usScore').innerText = roster.reduce((sum, p) => sum + p.goals, 0);
+  document.getElementById('oppScore').innerText = oppGoals;
+  document.getElementById('shiftNum').innerText = shiftNumber;
+  document.getElementById('rosterCount').innerText = roster.length;
+  document.getElementById('prevBtn').disabled = history.length === 0;
+
+  const onIceContainer = document.getElementById('onIce');
+  onIceContainer.innerHTML = '';
+  currentLine.forEach(player => {
+    const badge = document.createElement('div');
+    badge.className = 'player-badge';
+    badge.onclick = () => scorePlayerGoal(player);
+
+    const nameSpan = document.createElement('span');
+    nameSpan.innerText = player.name;
+    badge.appendChild(nameSpan);
+
+    if (player.goals > 0) {
+      const pill = document.createElement('span');
+      pill.className = 'goal-pill';
+      pill.innerText = '🚨 ' + player.goals;
+      badge.appendChild(pill);
+    }
+    onIceContainer.appendChild(badge);
+  });
+
+  const upNextContainer = document.getElementById('upNext');
+  upNextContainer.innerHTML = '';
+  const nextStart = (pointer + count) % (roster.length || 1);
+  getSlice(nextStart, count).forEach(player => {
+    const div = document.createElement('div');
+    div.className = 'next-badge';
+    div.innerText = player.name;
+    upNextContainer.appendChild(div);
+  });
+
+  const rosterContainer = document.getElementById('rosterList');
+  rosterContainer.innerHTML = '';
+  roster.forEach((player, i) => {
+    const row = document.createElement('div');
+    row.className = 'roster-item';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.innerText = player.name;
+    row.appendChild(nameSpan);
+
+    const rightDiv = document.createElement('div');
+    rightDiv.className = 'roster-right';
+
+    const goalSpan = document.createElement('span');
+    goalSpan.className = 'roster-goals';
+    goalSpan.innerText = 'Goals: ' + player.goals;
+    rightDiv.appendChild(goalSpan);
+
+    if (player.goals > 0) {
+      const undoBtn = document.createElement('button');
+      undoBtn.className = 'btn-undo-goal';
+      undoBtn.innerText = '-1';
+      undoBtn.onclick = () => adjustPlayerGoal(i, -1);
+      rightDiv.appendChild(undoBtn);
+    }
+
+    const remBtn = document.createElement('button');
+    remBtn.className = 'remove-btn';
+    remBtn.innerText = 'Remove';
+    remBtn.onclick = () => removePlayer(i);
+    rightDiv.appendChild(remBtn);
+
+    row.appendChild(rightDiv);
+    rosterContainer.appendChild(row);
+  });
+}
+
+syncCurrentLine();
+render();
+
