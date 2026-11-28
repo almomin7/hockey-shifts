@@ -38,11 +38,17 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .tap-hint { font-size: 0.75rem; color: #718096; }
 .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
 
-/* Roster */
+/* Roster & Stats Controls */
 .btn-shuffle { background: #805ad5; padding: 6px 12px; font-size: 0.9rem; }
-.roster-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #edf2f7; }
-.roster-right { display: flex; align-items: center; gap: 8px; }
-.roster-goals { font-size: 0.85rem; font-weight: bold; color: #2b6cb0; background: #ebf8ff; padding: 4px 8px; border-radius: 6px; }
-.btn-undo-goal { background: #a0aec0; padding: 4px 8px; font-size: 0.8rem; }
-.remove-btn { background: #e53e3e; padding: 4px 10px; font-size: 0.85rem; }
-
+.roster-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #edf2f7; gap: 8px; }
+.player-name { font-weight: 600; }
+.roster-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.stat-group { display: flex; align-items: center; gap: 4px; background: #f7fafc; border: 1px solid #e2e8f0; padding: 3px 6px; border-radius: 6px; }
+.stat-label { font-size: 0.8rem; font-weight: bold; min-width: 44px; text-align: center; }
+.stat-goals { color: #2b6cb0; }
+.stat-plus { color: #2f855a; }
+.stat-minus { color: #c53030; }
+.stat-even { color: #4a5568; }
+.btn-mini { background: #cbd5e0; color: #1a202c; padding: 2px 7px; font-size: 0.85rem; border-radius: 4px; }
+.btn-mini:active { background: #a0aec0; }
+.remove-btn { background: #e53e3e; padding: 5px 8px; font-size: 0.8rem; }

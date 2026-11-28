@@ -1,11 +1,13 @@
 let saved = JSON.parse(localStorage.getItem('hockeyRoster'));
 let roster = Array.isArray(saved)
-  ? saved.map(p => typeof p === 'string' ? { name: p, goals: 0 } : p)
+  ? saved.map(p => typeof p === 'string'
+      ? { name: p, goals: 0, plusMinus: 0 }
+      : { name: p.name, goals: p.goals || 0, plusMinus: p.plusMinus || 0 })
   : [
-      { name: '#4 Alex', goals: 0 }, { name: '#7 Sam', goals: 0 },
-      { name: '#9 Mia', goals: 0 }, { name: '#11 Noah', goals: 0 },
-      { name: '#15 Ava', goals: 0 }, { name: '#19 Liam', goals: 0 },
-      { name: '#22 Zoe', goals: 0 }, { name: '#27 Ben', goals: 0 }
+      { name: '#4 Alex', goals: 0, plusMinus: 0 }, { name: '#7 Sam', goals: 0, plusMinus: 0 },
+      { name: '#9 Mia', goals: 0, plusMinus: 0 }, { name: '#11 Noah', goals: 0, plusMinus: 0 },
+      { name: '#15 Ava', goals: 0, plusMinus: 0 }, { name: '#19 Liam', goals: 0, plusMinus: 0 },
+      { name: '#22 Zoe', goals: 0, plusMinus: 0 }, { name: '#27 Ben', goals: 0, plusMinus: 0 }
     ];
 
 let oppGoals = parseInt(localStorage.getItem('hockeyOppGoals')) || 0;
@@ -45,6 +47,7 @@ function handleCountChange() {
 
 function scorePlayerGoal(player) {
   player.goals++;
+  currentLine.forEach(p => { p.plusMinus++; });
   save();
   render();
 }
@@ -57,17 +60,24 @@ function adjustPlayerGoal(index, delta) {
   }
 }
 
+function adjustPlayerPlusMinus(index, delta) {
+  roster[index].plusMinus += delta;
+  save();
+  render();
+}
+
 function changeOppScore(delta) {
   if (oppGoals + delta >= 0) {
     oppGoals += delta;
+    currentLine.forEach(p => { p.plusMinus -= delta; });
     save();
     render();
   }
 }
 
 function resetGame() {
-  if (!confirm('Start a new game? This resets all goals to 0 and returns to Shift #1.')) return;
-  roster.forEach(p => p.goals = 0);
+  if (!confirm('Start a new game? This resets all goals and +/- to 0 and returns to Shift #1.')) return;
+  roster.forEach(p => { p.goals = 0; p.plusMinus = 0; });
   oppGoals = 0;
   pointer = 0;
   shiftNumber = 1;
@@ -81,7 +91,7 @@ function addPlayer() {
   const input = document.getElementById('playerName');
   const name = input.value.trim();
   if (name) {
-    roster.push({ name: name, goals: 0 });
+    roster.push({ name: name, goals: 0, plusMinus: 0 });
     input.value = '';
     if (currentLine.length < parseInt(document.getElementById('skatersCount').value)) syncCurrentLine();
     save();
@@ -130,6 +140,10 @@ function prevShift() {
   render();
 }
 
+function formatPlusMinus(val) {
+  return val > 0 ? '+' + val : val.toString();
+}
+
 function render() {
   const count = parseInt(document.getElementById('skatersCount').value);
   document.getElementById('usScore').innerText = roster.reduce((sum, p) => sum + p.goals, 0);
@@ -175,28 +189,62 @@ function render() {
     row.className = 'roster-item';
 
     const nameSpan = document.createElement('span');
+    nameSpan.className = 'player-name';
     nameSpan.innerText = player.name;
     row.appendChild(nameSpan);
 
     const rightDiv = document.createElement('div');
     rightDiv.className = 'roster-right';
 
-    const goalSpan = document.createElement('span');
-    goalSpan.className = 'roster-goals';
-    goalSpan.innerText = 'Goals: ' + player.goals;
-    rightDiv.appendChild(goalSpan);
+    // Goals Group (- / G: X / +)
+    const goalGroup = document.createElement('div');
+    goalGroup.className = 'stat-group';
 
-    if (player.goals > 0) {
-      const undoBtn = document.createElement('button');
-      undoBtn.className = 'btn-undo-goal';
-      undoBtn.innerText = '-1';
-      undoBtn.onclick = () => adjustPlayerGoal(i, -1);
-      rightDiv.appendChild(undoBtn);
-    }
+    const gMinus = document.createElement('button');
+    gMinus.className = 'btn-mini';
+    gMinus.innerText = '-';
+    gMinus.disabled = player.goals === 0;
+    gMinus.onclick = () => adjustPlayerGoal(i, -1);
 
+    const gLabel = document.createElement('span');
+    gLabel.className = 'stat-label stat-goals';
+    gLabel.innerText = 'G: ' + player.goals;
+
+    const gPlus = document.createElement('button');
+    gPlus.className = 'btn-mini';
+    gPlus.innerText = '+';
+    gPlus.onclick = () => adjustPlayerGoal(i, 1);
+
+    goalGroup.append(gMinus, gLabel, gPlus);
+    rightDiv.appendChild(goalGroup);
+
+    // Plus/Minus Group (- / +/-: X / +)
+    const pmGroup = document.createElement('div');
+    pmGroup.className = 'stat-group';
+
+    const pmMinus = document.createElement('button');
+    pmMinus.className = 'btn-mini';
+    pmMinus.innerText = '-';
+    pmMinus.onclick = () => adjustPlayerPlusMinus(i, -1);
+
+    const pmLabel = document.createElement('span');
+    const pmClass = player.plusMinus > 0 ? 'stat-plus' : (player.plusMinus < 0 ? 'stat-minus' : 'stat-even');
+    pmLabel.className = 'stat-label ' + pmClass;
+    pmLabel.innerText = formatPlusMinus(player.plusMinus);
+
+    const pmPlus = document.createElement('button');
+    pmPlus.className = 'btn-mini';
+    pmPlus.innerText = '+';
+    pmPlus.onclick = () => adjustPlayerPlusMinus(i, 1);
+
+    pmGroup.append(pmMinus, pmLabel, pmPlus);
+    rightDiv.appendChild(pmGroup);
+
+    // Remove button
     const remBtn = document.createElement('button');
     remBtn.className = 'remove-btn';
-    remBtn.innerText = 'Remove';
+    remBtn.innerText = '✕';
+    remBtn.title = 'Remove player';
     remBtn.onclick = () => removePlayer(i);
     rightDiv.appendChild(remBtn);
 
@@ -207,4 +255,3 @@ function render() {
 
 syncCurrentLine();
 render();
-
