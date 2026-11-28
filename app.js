@@ -144,6 +144,65 @@ function formatPlusMinus(val) {
   return val > 0 ? '+' + val : val.toString();
 }
 
+function exportStats(format, btnElement) {
+  const usTotal = roster.reduce((sum, p) => sum + p.goals, 0);
+  const dateStr = new Date().toLocaleDateString();
+  let output = '';
+
+  if (format === 'sheets') {
+    const lines = [
+      'Game Summary (' + dateStr + ')',
+      'Us\t' + usTotal + '\tOpponent\t' + oppGoals,
+      '',
+      'Player\tGoals\t+/-'
+    ];
+    roster.forEach(p => {
+      lines.push(p.name + '\t' + p.goals + '\t' + formatPlusMinus(p.plusMinus));
+    });
+    output = lines.join('\n');
+  } else {
+    const lines = [
+      '### 🏒 Game Summary (' + dateStr + ')',
+      '**Final Score:** Us **' + usTotal + '** - Opponent **' + oppGoals + '**',
+      '',
+      '| Player | Goals | +/- |',
+      '| :--- | :---: | :---: |'
+    ];
+    roster.forEach(p => {
+      lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
+    });
+    output = lines.join('\n');
+  }
+
+  copyText(output, btnElement);
+}
+
+function copyText(text, btnElement) {
+  const originalText = btnElement.innerText;
+  const confirmCopy = () => {
+    btnElement.innerText = '✅ Copied!';
+    setTimeout(() => { btnElement.innerText = originalText; }, 1800);
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(confirmCopy).catch(() => fallbackCopy(text, confirmCopy));
+  } else {
+    fallbackCopy(text, confirmCopy);
+  }
+}
+
+function fallbackCopy(text, callback) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  callback();
+}
+
 function render() {
   const count = parseInt(document.getElementById('skatersCount').value);
   document.getElementById('usScore').innerText = roster.reduce((sum, p) => sum + p.goals, 0);
@@ -196,7 +255,6 @@ function render() {
     const rightDiv = document.createElement('div');
     rightDiv.className = 'roster-right';
 
-    // Goals Group (- / G: X / +)
     const goalGroup = document.createElement('div');
     goalGroup.className = 'stat-group';
 
@@ -218,7 +276,6 @@ function render() {
     goalGroup.append(gMinus, gLabel, gPlus);
     rightDiv.appendChild(goalGroup);
 
-    // Plus/Minus Group (- / +/-: X / +)
     const pmGroup = document.createElement('div');
     pmGroup.className = 'stat-group';
 
@@ -240,7 +297,6 @@ function render() {
     pmGroup.append(pmMinus, pmLabel, pmPlus);
     rightDiv.appendChild(pmGroup);
 
-    // Remove button
     const remBtn = document.createElement('button');
     remBtn.className = 'remove-btn';
     remBtn.innerText = '✕';

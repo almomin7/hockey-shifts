@@ -57,7 +57,7 @@
     </div>
   </div>
 
-  <!-- Roster Management -->
+  <!-- Roster Management & Export -->
   <div class="card">
     <div class="roster-header">
       <h2>Bench Roster (<span id="rosterCount">0</span>)</h2>
@@ -68,6 +68,11 @@
       <button onclick="addPlayer()">Add</button>
     </div>
     <div id="rosterList"></div>
+
+    <div class="export-actions">
+      <button id="btnExportSheets" class="btn-export btn-sheets" onclick="exportStats('sheets', this)">📊 Copy for Sheets</button>
+      <button id="btnExportMd" class="btn-export btn-md" onclick="exportStats('markdown', this)">📝 Copy Markdown</button>
+    </div>
   </div>
 
   <script src="app.js"></script>
