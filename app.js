@@ -4,10 +4,15 @@ let roster = Array.isArray(saved)
       ? { name: p, goals: 0, plusMinus: 0 }
       : { name: p.name, goals: p.goals || 0, plusMinus: p.plusMinus || 0 })
   : [
-      { name: '#4 Alex', goals: 0, plusMinus: 0 }, { name: '#7 Sam', goals: 0, plusMinus: 0 },
-      { name: '#9 Mia', goals: 0, plusMinus: 0 }, { name: '#11 Noah', goals: 0, plusMinus: 0 },
-      { name: '#15 Ava', goals: 0, plusMinus: 0 }, { name: '#19 Liam', goals: 0, plusMinus: 0 },
-      { name: '#22 Zoe', goals: 0, plusMinus: 0 }, { name: '#27 Ben', goals: 0, plusMinus: 0 }
+      { name: '#19 Maudu', goals: 0, plusMinus: 0 },
+      { name: '#26 Margot', goals: 0, plusMinus: 0 },
+      { name: '#27 Auden', goals: 0, plusMinus: 0 },
+      { name: '#33 Cyrus', goals: 0, plusMinus: 0 },
+      { name: '#35 Chapel', goals: 0, plusMinus: 0 },
+      { name: '#38 Nicolas', goals: 0, plusMinus: 0 },
+      { name: '#41 August', goals: 0, plusMinus: 0 },
+      { name: '#44 Theodore', goals: 0, plusMinus: 0 },
+      { name: '#46 John', goals: 0, plusMinus: 0 }
     ];
 
 let oppGoals = parseInt(localStorage.getItem('hockeyOppGoals')) || 0;
@@ -181,7 +186,7 @@ function exportStats(format, btnElement) {
   if (format === 'sheets') {
     const lines = [
       'Game Summary (' + dateStr + ')',
-      'Us\t' + usTotal + '\tOpponent\t' + oppGoals,
+      'Mite Gold\t' + usTotal + '\tOpponent\t' + oppGoals,
       '',
       'Player\tGoals\t+/-'
     ];
@@ -192,7 +197,7 @@ function exportStats(format, btnElement) {
   } else {
     const lines = [
       '### 🏒 Game Summary (' + dateStr + ')',
-      '**Final Score:** Us **' + usTotal + '** - Opponent **' + oppGoals + '**',
+      '**Final Score:** Mite Gold **' + usTotal + '** - Opponent **' + oppGoals + '**',
       '',
       '| Player | Goals | +/- |',
       '| :--- | :---: | :---: |'
