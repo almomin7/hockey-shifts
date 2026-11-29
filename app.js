@@ -18,6 +18,8 @@ let currentLine = [];
 let history = [];
 let shiftGoalsByShift = new Map();
 let shiftAssistsByShift = new Map();
+let shiftGaByShift = new Map();
+let shiftLineByShift = new Map();
 let skatersCount = 4;
 let activeModalPlayer = null;
 let activeRosterIndex = null;
@@ -39,6 +41,8 @@ function initFromStorage() {
   history = [];
   shiftGoalsByShift = new Map();
   shiftAssistsByShift = new Map();
+  shiftGaByShift = new Map();
+  shiftLineByShift = new Map();
   skatersCount = 4;
   activeModalPlayer = null;
   activeRosterIndex = null;
@@ -94,6 +98,7 @@ function setSkatersCount(count) {
 
 function syncCurrentLine() {
   currentLine = getSlice(pointer, getSkatersCount());
+  shiftLineByShift.set(shiftNumber, [...currentLine]);
 }
 
 function recordHistory() {
@@ -168,6 +173,8 @@ function adjustPlayerPlusMinus(index, delta) {
 function changeOppScore(delta) {
   if (oppGoals + delta >= 0) {
     oppGoals += delta;
+    const prevGa = shiftGaByShift.get(shiftNumber) || 0;
+    shiftGaByShift.set(shiftNumber, Math.max(0, prevGa + delta));
     currentLine.forEach(p => { p.plusMinus -= delta; });
     save();
     render();
@@ -183,6 +190,8 @@ function resetGame() {
   history = [];
   shiftGoalsByShift.clear();
   shiftAssistsByShift.clear();
+  shiftGaByShift.clear();
+  shiftLineByShift.clear();
   activeModalPlayer = null;
   activeRosterIndex = null;
   syncCurrentLine();
@@ -236,6 +245,8 @@ function randomizeRoster() {
   pointer = 0;
   shiftGoalsByShift.clear();
   shiftAssistsByShift.clear();
+  shiftGaByShift.clear();
+  shiftLineByShift.clear();
   activeModalPlayer = null;
   activeRosterIndex = null;
   syncCurrentLine();
@@ -268,9 +279,42 @@ function formatPlusMinus(val) {
   return val > 0 ? '+' + val : val.toString();
 }
 
+function formatStatList(statMap) {
+  if (!statMap) return '';
+  const entries = [];
+  statMap.forEach((count, player) => {
+    if (count > 0) {
+      entries.push(count > 1 ? player.name + ' (' + count + ')' : player.name);
+    }
+  });
+  return entries.join(', ');
+}
+
+function getShiftExportRows() {
+  const shiftNums = Array.from(shiftLineByShift.keys()).sort((a, b) => a - b);
+  return shiftNums.map(num => {
+    const line = shiftLineByShift.get(num) || [];
+    const goalsMap = shiftGoalsByShift.get(num);
+    const assistsMap = shiftAssistsByShift.get(num);
+    let gf = 0;
+    if (goalsMap) goalsMap.forEach(c => { gf += c; });
+    const ga = shiftGaByShift.get(num) || 0;
+    return {
+      shiftNumber: num,
+      players: line.map(p => p.name).join(', '),
+      gf,
+      ga,
+      pm: formatPlusMinus(gf - ga),
+      goals: formatStatList(goalsMap),
+      assists: formatStatList(assistsMap)
+    };
+  });
+}
+
 function formatStatsExport(format) {
   const usTotal = roster.reduce((sum, p) => sum + p.goals, 0);
   const dateStr = new Date().toLocaleDateString();
+  const shiftRows = getShiftExportRows();
 
   if (format === 'sheets') {
     const lines = [
@@ -281,6 +325,10 @@ function formatStatsExport(format) {
     ];
     roster.forEach(p => {
       lines.push(p.name + '\t' + p.goals + '\t' + p.assists + '\t' + formatPlusMinus(p.plusMinus));
+    });
+    lines.push('', 'Shift\tPlayers\tGF\tGA\tPM\tGoals\tAssists');
+    shiftRows.forEach(s => {
+      lines.push(s.shiftNumber + '\t' + s.players + '\t' + s.gf + '\t' + s.ga + '\t' + s.pm + '\t' + s.goals + '\t' + s.assists);
     });
     return lines.join('\n');
   }
@@ -294,6 +342,10 @@ function formatStatsExport(format) {
   ];
   roster.forEach(p => {
     lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + p.assists + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
+  });
+  lines.push('', '#### Shift Summary', '| Shift | Players | GF | GA | PM | Goals | Assists |', '| :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
+  shiftRows.forEach(s => {
+    lines.push('| ' + s.shiftNumber + ' | ' + s.players + ' | ' + s.gf + ' | ' + s.ga + ' | ' + s.pm + ' | ' + (s.goals || '—') + ' | ' + (s.assists || '—') + ' |');
   });
   return lines.join('\n');
 }

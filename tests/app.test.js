@@ -463,33 +463,48 @@ describe('Suite 5: Formatting & Export Logic', () => {
     assert.equal(app.formatPlusMinus(-2), '-2');
   });
 
-  it('formatStatsExport("sheets") outputs TSV summary and player rows', () => {
+  it('formatStatsExport("sheets") outputs TSV summary, player rows, and shift rows', () => {
     app.scorePlayerGoal(app.getState().currentLine[0]);
     app.scorePlayerAssist(app.getState().currentLine[1]);
     app.changeOppScore(2);
+    app.nextShift();
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+    app.scorePlayerGoal(app.getState().currentLine[0]);
 
     const tsv = app.formatStatsExport('sheets');
     const lines = tsv.split('\n');
     assert.match(lines[0], /^Game Summary \(/);
-    assert.equal(lines[1], 'Mite Gold\t1\tOpponent\t2');
+    assert.equal(lines[1], 'Mite Gold\t3\tOpponent\t2');
     assert.equal(lines[2], '');
     assert.equal(lines[3], 'Player\tGoals\tAssists\t+/-');
     assert.equal(lines[4], '#19 Maudu\t1\t0\t-1');
     assert.equal(lines[5], '#26 Margot\t0\t1\t-1');
-    assert.equal(lines[8], '#35 Chapel\t0\t0\t0');
+    assert.equal(lines[8], '#35 Chapel\t2\t0\t+2');
+    assert.equal(lines[13], '');
+    assert.equal(lines[14], 'Shift\tPlayers\tGF\tGA\tPM\tGoals\tAssists');
+    assert.equal(lines[15], '1\t#19 Maudu, #26 Margot, #27 Auden, #33 Cyrus\t1\t2\t-1\t#19 Maudu\t#26 Margot');
+    assert.equal(lines[16], '2\t#35 Chapel, #38 Nicolas, #41 August, #44 Theodore\t2\t0\t+2\t#35 Chapel (2)\t');
   });
 
-  it('formatStatsExport("markdown") outputs Markdown summary and table', () => {
+  it('formatStatsExport("markdown") outputs Markdown summary, player table, and shift table', () => {
     app.scorePlayerGoal(app.getState().currentLine[1]);
     app.scorePlayerAssist(app.getState().currentLine[0]);
+    app.nextShift();
+    app.changeOppScore(1);
 
     const md = app.formatStatsExport('markdown');
     const lines = md.split('\n');
     assert.match(lines[0], /^### 🏒 Game Summary \(/);
-    assert.equal(lines[1], '**Final Score:** Mite Gold **1** - Opponent **0**');
+    assert.equal(lines[1], '**Final Score:** Mite Gold **1** - Opponent **1**');
     assert.equal(lines[3], '| Player | Goals | Assists | +/- |');
     assert.equal(lines[4], '| :--- | :---: | :---: | :---: |');
     assert.equal(lines[5], '| #19 Maudu | 0 | 1 | +1 |');
     assert.equal(lines[6], '| #26 Margot | 1 | 0 | +1 |');
+    assert.equal(lines[14], '');
+    assert.equal(lines[15], '#### Shift Summary');
+    assert.equal(lines[16], '| Shift | Players | GF | GA | PM | Goals | Assists |');
+    assert.equal(lines[17], '| :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
+    assert.equal(lines[18], '| 1 | #19 Maudu, #26 Margot, #27 Auden, #33 Cyrus | 1 | 0 | +1 | #26 Margot | #19 Maudu |');
+    assert.equal(lines[19], '| 2 | #35 Chapel, #38 Nicolas, #41 August, #44 Theodore | 0 | 1 | -1 | — | — |');
   });
 });
