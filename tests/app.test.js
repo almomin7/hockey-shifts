@@ -1,0 +1,402 @@
+const { describe, it, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const app = require('../app.js');
+
+function createStorageMock(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+    setItem(key, value) {
+      store.set(key, String(value));
+    },
+    removeItem(key) {
+      store.delete(key);
+    },
+    clear() {
+      store.clear();
+    }
+  };
+}
+
+let confirmReturnValue = true;
+
+beforeEach(() => {
+  global.localStorage = createStorageMock();
+  confirmReturnValue = true;
+  global.confirm = () => confirmReturnValue;
+  app.initFromStorage();
+});
+
+describe('Suite 1: Initialization & localStorage Persistence', () => {
+  it('loads default 9-player roster, oppGoals=0, and 4v4 format when localStorage is empty', () => {
+    const state = app.getState();
+    assert.equal(state.roster.length, 9);
+    assert.equal(state.roster[0].name, '#19 Maudu');
+    assert.equal(state.roster[8].name, '#46 John');
+    for (const player of state.roster) {
+      assert.equal(player.goals, 0);
+      assert.equal(player.plusMinus, 0);
+    }
+    assert.equal(state.oppGoals, 0);
+    assert.equal(state.skatersCount, 4);
+    assert.equal(state.shiftNumber, 1);
+    assert.equal(state.pointer, 0);
+    assert.equal(state.currentLine.length, 4);
+    assert.deepEqual(state.currentLine.map(p => p.name), [
+      '#19 Maudu', '#26 Margot', '#27 Auden', '#33 Cyrus'
+    ]);
+  });
+
+  it('migrates legacy string array roster from localStorage', () => {
+    global.localStorage = createStorageMock({
+      hockeyRoster: JSON.stringify(['#10 Alex', '#12 Sam'])
+    });
+    app.initFromStorage();
+
+    const { roster, currentLine } = app.getState();
+    assert.deepEqual(roster, [
+      { name: '#10 Alex', goals: 0, plusMinus: 0 },
+      { name: '#12 Sam', goals: 0, plusMinus: 0 }
+    ]);
+    assert.equal(currentLine.length, 2);
+  });
+
+  it('hydrates saved object roster and oppGoals, defaulting missing stat fields to 0', () => {
+    global.localStorage = createStorageMock({
+      hockeyRoster: JSON.stringify([
+        { name: '#1 A', goals: 2, plusMinus: -1 },
+        { name: '#2 B' }
+      ]),
+      hockeyOppGoals: '3'
+    });
+    app.initFromStorage();
+
+    const { roster, oppGoals } = app.getState();
+    assert.deepEqual(roster, [
+      { name: '#1 A', goals: 2, plusMinus: -1 },
+      { name: '#2 B', goals: 0, plusMinus: 0 }
+    ]);
+    assert.equal(oppGoals, 3);
+  });
+
+  it('persists roster and oppGoals to localStorage on mutations', () => {
+    const { currentLine } = app.getState();
+    app.scorePlayerGoal(currentLine[0]);
+    app.changeOppScore(1);
+
+    const savedRoster = JSON.parse(global.localStorage.getItem('hockeyRoster'));
+    assert.equal(savedRoster[0].goals, 1);
+    assert.equal(savedRoster[0].plusMinus, 0);
+    assert.equal(global.localStorage.getItem('hockeyOppGoals'), '1');
+  });
+});
+
+describe('Suite 2: Shift Rotation, Line Slicing & History Navigation', () => {
+  it('handles getSlice edge cases (empty roster, count > length, wrap-around)', () => {
+    assert.deepEqual(app.getSlice(0, 15).length, 9);
+    const wrapped = app.getSlice(7, 4);
+    assert.deepEqual(wrapped.map(p => p.name), [
+      '#44 Theodore', '#46 John', '#19 Maudu', '#26 Margot'
+    ]);
+
+    global.localStorage = createStorageMock({ hockeyRoster: JSON.stringify([]) });
+    app.initFromStorage();
+    assert.deepEqual(app.getSlice(0, 4), []);
+  });
+
+  it('updates currentLine immediately when switching skatersCount between 3, 4, and 5', () => {
+    app.setSkatersCount(3);
+    let state = app.getState();
+    assert.equal(state.currentLine.length, 3);
+    assert.equal(state.shiftNumber, 1);
+    assert.equal(state.pointer, 0);
+
+    app.setSkatersCount(5);
+    state = app.getState();
+    assert.equal(state.currentLine.length, 5);
+    assert.equal(state.shiftNumber, 1);
+    assert.equal(state.pointer, 0);
+  });
+
+  it('advances pointer modulo roster length and increments shiftNumber on nextShift', () => {
+    app.nextShift();
+    let state = app.getState();
+    assert.equal(state.shiftNumber, 2);
+    assert.equal(state.pointer, 4);
+    assert.deepEqual(state.currentLine.map(p => p.name), [
+      '#35 Chapel', '#38 Nicolas', '#41 August', '#44 Theodore'
+    ]);
+
+    app.nextShift();
+    state = app.getState();
+    assert.equal(state.shiftNumber, 3);
+    assert.equal(state.pointer, 8);
+    assert.deepEqual(state.currentLine.map(p => p.name), [
+      '#46 John', '#19 Maudu', '#26 Margot', '#27 Auden'
+    ]);
+  });
+
+  it('does nothing on nextShift when roster is empty and on prevShift when history is empty', () => {
+    app.prevShift();
+    assert.equal(app.getState().shiftNumber, 1);
+
+    global.localStorage = createStorageMock({ hockeyRoster: JSON.stringify([]) });
+    app.initFromStorage();
+    app.nextShift();
+    assert.equal(app.getState().shiftNumber, 1);
+    assert.equal(app.getState().history.length, 0);
+  });
+
+  it('restores prior shift state on prevShift', () => {
+    app.nextShift();
+    app.nextShift();
+    assert.equal(app.getState().shiftNumber, 3);
+
+    app.prevShift();
+    let state = app.getState();
+    assert.equal(state.shiftNumber, 2);
+    assert.equal(state.pointer, 4);
+    assert.deepEqual(state.currentLine.map(p => p.name), [
+      '#35 Chapel', '#38 Nicolas', '#41 August', '#44 Theodore'
+    ]);
+
+    app.prevShift();
+    state = app.getState();
+    assert.equal(state.shiftNumber, 1);
+    assert.equal(state.pointer, 0);
+    assert.equal(state.history.length, 0);
+  });
+
+  it('persists per-shift goal counts when navigating back and forward across shifts', () => {
+    app.nextShift(); // Shift #2
+    app.nextShift(); // Shift #3
+
+    const scorerOnShift3 = app.getState().currentLine[2];
+    app.scorePlayerGoal(scorerOnShift3);
+    assert.equal(app.getCurrentShiftGoals().get(scorerOnShift3), 1);
+
+    // Go back two shifts to Shift #1
+    app.prevShift();
+    app.prevShift();
+    assert.equal(app.getState().shiftNumber, 1);
+    assert.equal(app.getCurrentShiftGoals().get(scorerOnShift3) || 0, 0);
+
+    // Advance two shifts back to Shift #3
+    app.nextShift();
+    app.nextShift();
+    assert.equal(app.getState().shiftNumber, 3);
+    assert.equal(app.getCurrentShiftGoals().get(scorerOnShift3), 1);
+
+    // Advance to Shift #4: fresh shift has no goals
+    app.nextShift();
+    assert.equal(app.getState().shiftNumber, 4);
+    assert.equal(app.getCurrentShiftGoals().get(scorerOnShift3) || 0, 0);
+  });
+});
+
+describe('Suite 3: Scoring, Goal Removal & +/- Accounting', () => {
+  it('scorePlayerGoal increments scorer goals, shift goals, and +/- for all on-ice players only', () => {
+    const { roster, currentLine } = app.getState();
+    const scorer = currentLine[1];
+    app.scorePlayerGoal(scorer);
+
+    assert.equal(scorer.goals, 1);
+    assert.equal(app.getCurrentShiftGoals().get(scorer), 1);
+    for (let i = 0; i < 4; i++) {
+      assert.equal(roster[i].plusMinus, 1);
+    }
+    for (let i = 4; i < roster.length; i++) {
+      assert.equal(roster[i].plusMinus, 0);
+    }
+  });
+
+  it('removePlayerGoal decrements scorer goals, shift goals, and +/- for all on-ice players', () => {
+    const { roster, currentLine } = app.getState();
+    const scorer = currentLine[0];
+    app.scorePlayerGoal(scorer);
+    app.scorePlayerGoal(scorer);
+    app.removePlayerGoal(scorer);
+
+    assert.equal(scorer.goals, 1);
+    assert.equal(app.getCurrentShiftGoals().get(scorer), 1);
+    for (let i = 0; i < 4; i++) {
+      assert.equal(roster[i].plusMinus, 1);
+    }
+  });
+
+  it('removePlayerGoal does nothing if player has 0 goals or 0 goals on the current shift', () => {
+    const { currentLine } = app.getState();
+    const p = currentLine[0];
+    app.removePlayerGoal(p);
+    assert.equal(p.goals, 0);
+    assert.equal(p.plusMinus, 0);
+
+    // Score on Shift #1, then advance to Shift #2 where p is also on ice (or manually give goal)
+    app.scorePlayerGoal(p);
+    app.setSkatersCount(5);
+    app.nextShift(); // Shift #2
+    // Adjust p's shift #1 goal shouldn't be removable via Shift #2's removePlayerGoal
+    const prevGoals = p.goals;
+    const prevPM = p.plusMinus;
+    app.removePlayerGoal(p);
+    assert.equal(p.goals, prevGoals);
+    assert.equal(p.plusMinus, prevPM);
+  });
+
+  it('changeOppScore updates oppGoals, adjusts on-ice +/- inversely, and clamps at 0', () => {
+    const { roster } = app.getState();
+    app.changeOppScore(1);
+    assert.equal(app.getState().oppGoals, 1);
+    for (let i = 0; i < 4; i++) {
+      assert.equal(roster[i].plusMinus, -1);
+    }
+    assert.equal(roster[4].plusMinus, 0);
+
+    app.changeOppScore(-1);
+    assert.equal(app.getState().oppGoals, 0);
+    for (let i = 0; i < 4; i++) {
+      assert.equal(roster[i].plusMinus, 0);
+    }
+
+    // Clamp at 0
+    app.changeOppScore(-1);
+    assert.equal(app.getState().oppGoals, 0);
+    assert.equal(roster[0].plusMinus, 0);
+  });
+
+  it('adjustPlayerGoal and adjustPlayerPlusMinus adjust individual stats and clamp goals at 0', () => {
+    app.adjustPlayerGoal(0, 2);
+    assert.equal(app.getState().roster[0].goals, 2);
+    app.adjustPlayerGoal(0, -1);
+    assert.equal(app.getState().roster[0].goals, 1);
+    app.adjustPlayerGoal(0, -2); // blocked because 1 + (-2) < 0
+    assert.equal(app.getState().roster[0].goals, 1);
+
+    app.adjustPlayerPlusMinus(0, -3);
+    assert.equal(app.getState().roster[0].plusMinus, -3);
+    app.adjustPlayerPlusMinus(0, 5);
+    assert.equal(app.getState().roster[0].plusMinus, 2);
+  });
+
+  it('resetGame respects confirm cancellation and clears game state when confirmed', () => {
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+    app.changeOppScore(2);
+    app.nextShift();
+
+    confirmReturnValue = false;
+    app.resetGame();
+    assert.equal(app.getState().shiftNumber, 2);
+    assert.equal(app.getState().oppGoals, 2);
+    assert.equal(app.getState().roster[0].goals, 1);
+
+    confirmReturnValue = true;
+    app.resetGame();
+    const state = app.getState();
+    assert.equal(state.shiftNumber, 1);
+    assert.equal(state.pointer, 0);
+    assert.equal(state.oppGoals, 0);
+    assert.equal(state.history.length, 0);
+    assert.equal(state.shiftGoalsByShift.size, 0);
+    assert.equal(state.roster.length, 9);
+    for (const player of state.roster) {
+      assert.equal(player.goals, 0);
+      assert.equal(player.plusMinus, 0);
+    }
+  });
+});
+
+describe('Suite 4: Roster Management', () => {
+  it('addPlayer trims whitespace, ignores empty names, and fills short currentLine', () => {
+    app.addPlayer('   ');
+    assert.equal(app.getState().roster.length, 9);
+
+    app.addPlayer('  #99 Wayne  ');
+    assert.equal(app.getState().roster.length, 10);
+    assert.deepEqual(app.getState().roster[9], { name: '#99 Wayne', goals: 0, plusMinus: 0 });
+
+    // Test filling currentLine when roster starts smaller than skatersCount
+    global.localStorage = createStorageMock({
+      hockeyRoster: JSON.stringify([{ name: '#1 A', goals: 0, plusMinus: 0 }])
+    });
+    app.initFromStorage();
+    assert.equal(app.getState().currentLine.length, 1);
+    app.addPlayer('#2 B');
+    assert.equal(app.getState().currentLine.length, 2);
+  });
+
+  it('removePlayer removes player, resets pointer if out-of-bounds, and re-syncs currentLine', () => {
+    app.nextShift(); // pointer = 4
+    app.nextShift(); // pointer = 8 (on '#46 John')
+    assert.equal(app.getState().pointer, 8);
+
+    // Remove last player (index 8) -> pointer >= roster.length -> resets pointer to 0
+    app.removePlayer(8);
+    const state = app.getState();
+    assert.equal(state.roster.length, 8);
+    assert.equal(state.pointer, 0);
+    assert.equal(state.currentLine.length, 4);
+    assert.equal(state.currentLine[0].name, '#19 Maudu');
+  });
+
+  it('randomizeRoster preserves all players, resets pointer and shiftGoals, and records history', () => {
+    const beforeNames = app.getState().roster.map(p => p.name).sort();
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+    app.nextShift();
+
+    app.randomizeRoster();
+    const state = app.getState();
+    const afterNames = state.roster.map(p => p.name).sort();
+
+    assert.deepEqual(afterNames, beforeNames);
+    assert.equal(state.pointer, 0);
+    assert.equal(state.shiftGoalsByShift.size, 0);
+    assert.equal(state.history.length, 2);
+    assert.equal(state.currentLine.length, 4);
+
+    // No-op when roster has fewer than 2 players
+    global.localStorage = createStorageMock({
+      hockeyRoster: JSON.stringify([{ name: '#1 Solo', goals: 0, plusMinus: 0 }])
+    });
+    app.initFromStorage();
+    app.randomizeRoster();
+    assert.equal(app.getState().history.length, 0);
+  });
+});
+
+describe('Suite 5: Formatting & Export Logic', () => {
+  it('formatPlusMinus formats positive, zero, and negative values', () => {
+    assert.equal(app.formatPlusMinus(3), '+3');
+    assert.equal(app.formatPlusMinus(0), '0');
+    assert.equal(app.formatPlusMinus(-2), '-2');
+  });
+
+  it('formatStatsExport("sheets") outputs TSV summary and player rows', () => {
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+    app.changeOppScore(2);
+
+    const tsv = app.formatStatsExport('sheets');
+    const lines = tsv.split('\n');
+    assert.match(lines[0], /^Game Summary \(/);
+    assert.equal(lines[1], 'Mite Gold\t1\tOpponent\t2');
+    assert.equal(lines[2], '');
+    assert.equal(lines[3], 'Player\tGoals\t+/-');
+    assert.equal(lines[4], '#19 Maudu\t1\t-1');
+    assert.equal(lines[5], '#26 Margot\t0\t-1');
+    assert.equal(lines[8], '#35 Chapel\t0\t0');
+  });
+
+  it('formatStatsExport("markdown") outputs Markdown summary and table', () => {
+    app.scorePlayerGoal(app.getState().currentLine[1]);
+
+    const md = app.formatStatsExport('markdown');
+    const lines = md.split('\n');
+    assert.match(lines[0], /^### 🏒 Game Summary \(/);
+    assert.equal(lines[1], '**Final Score:** Mite Gold **1** - Opponent **0**');
+    assert.equal(lines[3], '| Player | Goals | +/- |');
+    assert.equal(lines[4], '| :--- | :---: | :---: |');
+    assert.equal(lines[5], '| #19 Maudu | 0 | +1 |');
+    assert.equal(lines[6], '| #26 Margot | 1 | +1 |');
+  });
+});

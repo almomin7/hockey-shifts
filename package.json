@@ -1,0 +1,9 @@
+{
+  "name": "hockey-shifts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BYH Mite Gold Bench Manager",
+  "scripts": {
+    "test": "node --test"
+  }
+}

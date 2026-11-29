@@ -1,26 +1,43 @@
-let saved = JSON.parse(localStorage.getItem('hockeyRoster'));
-let roster = Array.isArray(saved)
-  ? saved.map(p => typeof p === 'string'
-      ? { name: p, goals: 0, plusMinus: 0 }
-      : { name: p.name, goals: p.goals || 0, plusMinus: p.plusMinus || 0 })
-  : [
-      { name: '#19 Maudu', goals: 0, plusMinus: 0 },
-      { name: '#26 Margot', goals: 0, plusMinus: 0 },
-      { name: '#27 Auden', goals: 0, plusMinus: 0 },
-      { name: '#33 Cyrus', goals: 0, plusMinus: 0 },
-      { name: '#35 Chapel', goals: 0, plusMinus: 0 },
-      { name: '#38 Nicolas', goals: 0, plusMinus: 0 },
-      { name: '#41 August', goals: 0, plusMinus: 0 },
-      { name: '#44 Theodore', goals: 0, plusMinus: 0 },
-      { name: '#46 John', goals: 0, plusMinus: 0 }
-    ];
+const DEFAULT_ROSTER = [
+  '#19 Maudu',
+  '#26 Margot',
+  '#27 Auden',
+  '#33 Cyrus',
+  '#35 Chapel',
+  '#38 Nicolas',
+  '#41 August',
+  '#44 Theodore',
+  '#46 John'
+];
 
-let oppGoals = parseInt(localStorage.getItem('hockeyOppGoals')) || 0;
+let roster = [];
+let oppGoals = 0;
 let pointer = 0;
 let shiftNumber = 1;
 let currentLine = [];
 let history = [];
 let shiftGoalsByShift = new Map();
+let skatersCount = 4;
+
+function initFromStorage() {
+  const rawRoster = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyRoster') : null;
+  const saved = rawRoster ? JSON.parse(rawRoster) : null;
+  roster = Array.isArray(saved)
+    ? saved.map(p => typeof p === 'string'
+        ? { name: p, goals: 0, plusMinus: 0 }
+        : { name: p.name, goals: p.goals || 0, plusMinus: p.plusMinus || 0 })
+    : DEFAULT_ROSTER.map(name => ({ name, goals: 0, plusMinus: 0 }));
+
+  const rawOpp = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyOppGoals') : null;
+  oppGoals = parseInt(rawOpp) || 0;
+  pointer = 0;
+  shiftNumber = 1;
+  currentLine = [];
+  history = [];
+  shiftGoalsByShift = new Map();
+  skatersCount = 4;
+  syncCurrentLine();
+}
 
 function getCurrentShiftGoals() {
   if (!shiftGoalsByShift.has(shiftNumber)) {
@@ -30,6 +47,7 @@ function getCurrentShiftGoals() {
 }
 
 function save() {
+  if (typeof localStorage === 'undefined') return;
   localStorage.setItem('hockeyRoster', JSON.stringify(roster));
   localStorage.setItem('hockeyOppGoals', oppGoals.toString());
 }
@@ -44,9 +62,25 @@ function getSlice(start, count) {
   return result;
 }
 
+function getSkatersCount() {
+  if (typeof document !== 'undefined') {
+    const el = document.getElementById('skatersCount');
+    if (el) skatersCount = parseInt(el.value);
+  }
+  return skatersCount;
+}
+
+function setSkatersCount(count) {
+  skatersCount = count;
+  if (typeof document !== 'undefined') {
+    const el = document.getElementById('skatersCount');
+    if (el) el.value = String(count);
+  }
+  handleCountChange();
+}
+
 function syncCurrentLine() {
-  const count = parseInt(document.getElementById('skatersCount').value);
-  currentLine = getSlice(pointer, count);
+  currentLine = getSlice(pointer, getSkatersCount());
 }
 
 function recordHistory() {
@@ -114,13 +148,19 @@ function resetGame() {
   render();
 }
 
-function addPlayer() {
-  const input = document.getElementById('playerName');
-  const name = input.value.trim();
+function addPlayer(nameArg) {
+  let name = '';
+  let input = null;
+  if (typeof nameArg === 'string') {
+    name = nameArg.trim();
+  } else if (typeof document !== 'undefined') {
+    input = document.getElementById('playerName');
+    name = input ? input.value.trim() : '';
+  }
   if (name) {
     roster.push({ name: name, goals: 0, plusMinus: 0 });
-    input.value = '';
-    if (currentLine.length < parseInt(document.getElementById('skatersCount').value)) syncCurrentLine();
+    if (input) input.value = '';
+    if (currentLine.length < getSkatersCount()) syncCurrentLine();
     save();
     render();
   }
@@ -181,7 +221,7 @@ function randomizeRoster() {
 function nextShift() {
   if (roster.length === 0) return;
   recordHistory();
-  const count = parseInt(document.getElementById('skatersCount').value);
+  const count = getSkatersCount();
   pointer = (pointer + count) % roster.length;
   shiftNumber++;
   syncCurrentLine();
@@ -201,10 +241,9 @@ function formatPlusMinus(val) {
   return val > 0 ? '+' + val : val.toString();
 }
 
-function exportStats(format, btnElement) {
+function formatStatsExport(format) {
   const usTotal = roster.reduce((sum, p) => sum + p.goals, 0);
   const dateStr = new Date().toLocaleDateString();
-  let output = '';
 
   if (format === 'sheets') {
     const lines = [
@@ -216,22 +255,24 @@ function exportStats(format, btnElement) {
     roster.forEach(p => {
       lines.push(p.name + '\t' + p.goals + '\t' + formatPlusMinus(p.plusMinus));
     });
-    output = lines.join('\n');
-  } else {
-    const lines = [
-      '### 🏒 Game Summary (' + dateStr + ')',
-      '**Final Score:** Mite Gold **' + usTotal + '** - Opponent **' + oppGoals + '**',
-      '',
-      '| Player | Goals | +/- |',
-      '| :--- | :---: | :---: |'
-    ];
-    roster.forEach(p => {
-      lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
-    });
-    output = lines.join('\n');
+    return lines.join('\n');
   }
 
-  copyText(output, btnElement);
+  const lines = [
+    '### 🏒 Game Summary (' + dateStr + ')',
+    '**Final Score:** Mite Gold **' + usTotal + '** - Opponent **' + oppGoals + '**',
+    '',
+    '| Player | Goals | +/- |',
+    '| :--- | :---: | :---: |'
+  ];
+  roster.forEach(p => {
+    lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
+  });
+  return lines.join('\n');
+}
+
+function exportStats(format, btnElement) {
+  copyText(formatStatsExport(format), btnElement);
 }
 
 function copyText(text, btnElement) {
@@ -261,7 +302,8 @@ function fallbackCopy(text, callback) {
 }
 
 function render() {
-  const count = parseInt(document.getElementById('skatersCount').value);
+  if (typeof document === 'undefined') return;
+  const count = getSkatersCount();
   document.getElementById('usScore').innerText = roster.reduce((sum, p) => sum + p.goals, 0);
   document.getElementById('oppScore').innerText = oppGoals;
   document.getElementById('shiftNum').innerText = shiftNumber;
@@ -384,5 +426,34 @@ function render() {
   });
 }
 
-syncCurrentLine();
-render();
+if (typeof document !== 'undefined') {
+  initFromStorage();
+  render();
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    initFromStorage,
+    getState: () => ({ roster, oppGoals, pointer, shiftNumber, currentLine, history, shiftGoalsByShift, skatersCount }),
+    getCurrentShiftGoals,
+    save,
+    getSlice,
+    syncCurrentLine,
+    getSkatersCount,
+    setSkatersCount,
+    handleCountChange,
+    scorePlayerGoal,
+    removePlayerGoal,
+    adjustPlayerGoal,
+    adjustPlayerPlusMinus,
+    changeOppScore,
+    resetGame,
+    addPlayer,
+    removePlayer,
+    randomizeRoster,
+    nextShift,
+    prevShift,
+    formatPlusMinus,
+    formatStatsExport
+  };
+}
