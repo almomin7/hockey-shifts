@@ -20,6 +20,7 @@ let pointer = 0;
 let shiftNumber = 1;
 let currentLine = [];
 let history = [];
+let shiftGoals = new Map();
 
 function save() {
   localStorage.setItem('hockeyRoster', JSON.stringify(roster));
@@ -42,7 +43,7 @@ function syncCurrentLine() {
 }
 
 function recordHistory() {
-  history.push({ line: [...currentLine], pointer: pointer, shiftNumber: shiftNumber });
+  history.push({ line: [...currentLine], pointer: pointer, shiftNumber: shiftNumber, shiftGoals: new Map(shiftGoals) });
 }
 
 function handleCountChange() {
@@ -52,14 +53,17 @@ function handleCountChange() {
 
 function scorePlayerGoal(player) {
   player.goals++;
+  shiftGoals.set(player, (shiftGoals.get(player) || 0) + 1);
   currentLine.forEach(p => { p.plusMinus++; });
   save();
   render();
 }
 
 function removePlayerGoal(player) {
-  if (player.goals <= 0) return;
+  const sGoals = shiftGoals.get(player) || 0;
+  if (player.goals <= 0 || sGoals <= 0) return;
   player.goals--;
+  shiftGoals.set(player, sGoals - 1);
   currentLine.forEach(p => { p.plusMinus--; });
   save();
   render();
@@ -95,6 +99,7 @@ function resetGame() {
   pointer = 0;
   shiftNumber = 1;
   history = [];
+  shiftGoals.clear();
   syncCurrentLine();
   save();
   render();
@@ -158,6 +163,7 @@ function randomizeRoster() {
     [roster[i], roster[j]] = [roster[j], roster[i]];
   }
   pointer = 0;
+  shiftGoals.clear();
   syncCurrentLine();
   save();
   render();
@@ -169,6 +175,7 @@ function nextShift() {
   const count = parseInt(document.getElementById('skatersCount').value);
   pointer = (pointer + count) % roster.length;
   shiftNumber++;
+  shiftGoals.clear();
   syncCurrentLine();
   render();
 }
@@ -179,6 +186,7 @@ function prevShift() {
   currentLine = previous.line;
   pointer = previous.pointer;
   shiftNumber = previous.shiftNumber;
+  shiftGoals = previous.shiftGoals;
   render();
 }
 
@@ -264,13 +272,14 @@ function render() {
     nameSpan.innerText = player.name;
     badge.appendChild(nameSpan);
 
-    if (player.goals > 0) {
+    const sGoals = shiftGoals.get(player) || 0;
+    if (sGoals > 0) {
       const goalControls = document.createElement('div');
       goalControls.className = 'goal-controls';
 
       const pill = document.createElement('span');
       pill.className = 'goal-pill';
-      pill.innerText = '🚨 ' + player.goals;
+      pill.innerText = '🚨 ' + sGoals;
 
       const undoBtn = document.createElement('button');
       undoBtn.type = 'button';
