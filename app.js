@@ -17,16 +17,18 @@ let shiftNumber = 1;
 let currentLine = [];
 let history = [];
 let shiftGoalsByShift = new Map();
+let shiftAssistsByShift = new Map();
 let skatersCount = 4;
+let activeModalPlayer = null;
 
 function initFromStorage() {
   const rawRoster = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyRoster') : null;
   const saved = rawRoster ? JSON.parse(rawRoster) : null;
   roster = Array.isArray(saved)
     ? saved.map(p => typeof p === 'string'
-        ? { name: p, goals: 0, plusMinus: 0 }
-        : { name: p.name, goals: p.goals || 0, plusMinus: p.plusMinus || 0 })
-    : DEFAULT_ROSTER.map(name => ({ name, goals: 0, plusMinus: 0 }));
+        ? { name: p, goals: 0, assists: 0, plusMinus: 0 }
+        : { name: p.name, goals: p.goals || 0, assists: p.assists || 0, plusMinus: p.plusMinus || 0 })
+    : DEFAULT_ROSTER.map(name => ({ name, goals: 0, assists: 0, plusMinus: 0 }));
 
   const rawOpp = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyOppGoals') : null;
   oppGoals = parseInt(rawOpp) || 0;
@@ -35,7 +37,9 @@ function initFromStorage() {
   currentLine = [];
   history = [];
   shiftGoalsByShift = new Map();
+  shiftAssistsByShift = new Map();
   skatersCount = 4;
+  activeModalPlayer = null;
   syncCurrentLine();
 }
 
@@ -44,6 +48,13 @@ function getCurrentShiftGoals() {
     shiftGoalsByShift.set(shiftNumber, new Map());
   }
   return shiftGoalsByShift.get(shiftNumber);
+}
+
+function getCurrentShiftAssists() {
+  if (!shiftAssistsByShift.has(shiftNumber)) {
+    shiftAssistsByShift.set(shiftNumber, new Map());
+  }
+  return shiftAssistsByShift.get(shiftNumber);
 }
 
 function save() {
@@ -112,9 +123,35 @@ function removePlayerGoal(player) {
   render();
 }
 
+function scorePlayerAssist(player) {
+  player.assists++;
+  const sAssistsMap = getCurrentShiftAssists();
+  sAssistsMap.set(player, (sAssistsMap.get(player) || 0) + 1);
+  save();
+  render();
+}
+
+function removePlayerAssist(player) {
+  const sAssistsMap = getCurrentShiftAssists();
+  const sAssists = sAssistsMap.get(player) || 0;
+  if (player.assists <= 0 || sAssists <= 0) return;
+  player.assists--;
+  sAssistsMap.set(player, sAssists - 1);
+  save();
+  render();
+}
+
 function adjustPlayerGoal(index, delta) {
   if (roster[index].goals + delta >= 0) {
     roster[index].goals += delta;
+    save();
+    render();
+  }
+}
+
+function adjustPlayerAssist(index, delta) {
+  if (roster[index].assists + delta >= 0) {
+    roster[index].assists += delta;
     save();
     render();
   }
@@ -136,13 +173,15 @@ function changeOppScore(delta) {
 }
 
 function resetGame() {
-  if (!confirm('Start a new game? This resets all goals and +/- to 0 and returns to Shift #1.')) return;
-  roster.forEach(p => { p.goals = 0; p.plusMinus = 0; });
+  if (!confirm('Start a new game? This resets all goals, assists, and +/- to 0 and returns to Shift #1.')) return;
+  roster.forEach(p => { p.goals = 0; p.assists = 0; p.plusMinus = 0; });
   oppGoals = 0;
   pointer = 0;
   shiftNumber = 1;
   history = [];
   shiftGoalsByShift.clear();
+  shiftAssistsByShift.clear();
+  activeModalPlayer = null;
   syncCurrentLine();
   save();
   render();
@@ -158,7 +197,7 @@ function addPlayer(nameArg) {
     name = input ? input.value.trim() : '';
   }
   if (name) {
-    roster.push({ name: name, goals: 0, plusMinus: 0 });
+    roster.push({ name: name, goals: 0, assists: 0, plusMinus: 0 });
     if (input) input.value = '';
     if (currentLine.length < getSkatersCount()) syncCurrentLine();
     save();
@@ -213,6 +252,8 @@ function randomizeRoster() {
   }
   pointer = 0;
   shiftGoalsByShift.clear();
+  shiftAssistsByShift.clear();
+  activeModalPlayer = null;
   syncCurrentLine();
   save();
   render();
@@ -224,6 +265,7 @@ function nextShift() {
   const count = getSkatersCount();
   pointer = (pointer + count) % roster.length;
   shiftNumber++;
+  activeModalPlayer = null;
   syncCurrentLine();
   render();
 }
@@ -234,6 +276,7 @@ function prevShift() {
   currentLine = previous.line;
   pointer = previous.pointer;
   shiftNumber = previous.shiftNumber;
+  activeModalPlayer = null;
   render();
 }
 
@@ -250,10 +293,10 @@ function formatStatsExport(format) {
       'Game Summary (' + dateStr + ')',
       'Mite Gold\t' + usTotal + '\tOpponent\t' + oppGoals,
       '',
-      'Player\tGoals\t+/-'
+      'Player\tGoals\tAssists\t+/-'
     ];
     roster.forEach(p => {
-      lines.push(p.name + '\t' + p.goals + '\t' + formatPlusMinus(p.plusMinus));
+      lines.push(p.name + '\t' + p.goals + '\t' + p.assists + '\t' + formatPlusMinus(p.plusMinus));
     });
     return lines.join('\n');
   }
@@ -262,11 +305,11 @@ function formatStatsExport(format) {
     '### 🏒 Game Summary (' + dateStr + ')',
     '**Final Score:** Mite Gold **' + usTotal + '** - Opponent **' + oppGoals + '**',
     '',
-    '| Player | Goals | +/- |',
-    '| :--- | :---: | :---: |'
+    '| Player | Goals | Assists | +/- |',
+    '| :--- | :---: | :---: | :---: |'
   ];
   roster.forEach(p => {
-    lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
+    lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + p.assists + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
   });
   return lines.join('\n');
 }
@@ -301,6 +344,52 @@ function fallbackCopy(text, callback) {
   callback();
 }
 
+function openPlayerModal(player) {
+  activeModalPlayer = player;
+  renderModal();
+}
+
+function closePlayerModal() {
+  activeModalPlayer = null;
+  renderModal();
+}
+
+function modalAdjustGoal(delta) {
+  if (!activeModalPlayer) return;
+  if (delta > 0) {
+    scorePlayerGoal(activeModalPlayer);
+  } else if (delta < 0) {
+    removePlayerGoal(activeModalPlayer);
+  }
+}
+
+function modalAdjustAssist(delta) {
+  if (!activeModalPlayer) return;
+  if (delta > 0) {
+    scorePlayerAssist(activeModalPlayer);
+  } else if (delta < 0) {
+    removePlayerAssist(activeModalPlayer);
+  }
+}
+
+function renderModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('playerModal');
+  if (!modal) return;
+  if (!activeModalPlayer) {
+    modal.classList.add('hidden');
+    return;
+  }
+  const sGoals = getCurrentShiftGoals().get(activeModalPlayer) || 0;
+  const sAssists = getCurrentShiftAssists().get(activeModalPlayer) || 0;
+  document.getElementById('modalPlayerName').innerText = activeModalPlayer.name;
+  document.getElementById('modalGoalCount').innerText = sGoals;
+  document.getElementById('modalGoalMinus').disabled = sGoals === 0;
+  document.getElementById('modalAssistCount').innerText = sAssists;
+  document.getElementById('modalAssistMinus').disabled = sAssists === 0;
+  modal.classList.remove('hidden');
+}
+
 function render() {
   if (typeof document === 'undefined') return;
   const count = getSkatersCount();
@@ -315,33 +404,33 @@ function render() {
   currentLine.forEach(player => {
     const badge = document.createElement('div');
     badge.className = 'player-badge';
-    badge.onclick = () => scorePlayerGoal(player);
+    badge.onclick = () => openPlayerModal(player);
 
     const nameSpan = document.createElement('span');
     nameSpan.innerText = player.name;
     badge.appendChild(nameSpan);
 
     const sGoals = getCurrentShiftGoals().get(player) || 0;
-    if (sGoals > 0) {
-      const goalControls = document.createElement('div');
-      goalControls.className = 'goal-controls';
+    const sAssists = getCurrentShiftAssists().get(player) || 0;
+    if (sGoals > 0 || sAssists > 0) {
+      const pills = document.createElement('div');
+      pills.className = 'shift-pills';
 
-      const pill = document.createElement('span');
-      pill.className = 'goal-pill';
-      pill.innerText = '🚨 ' + sGoals;
+      if (sGoals > 0) {
+        const gPill = document.createElement('span');
+        gPill.className = 'goal-pill';
+        gPill.innerText = '🚨 ' + sGoals;
+        pills.appendChild(gPill);
+      }
 
-      const undoBtn = document.createElement('button');
-      undoBtn.type = 'button';
-      undoBtn.className = 'goal-undo-btn';
-      undoBtn.title = 'Remove goal on this shift';
-      undoBtn.innerText = '−';
-      undoBtn.onclick = (e) => {
-        e.stopPropagation();
-        removePlayerGoal(player);
-      };
+      if (sAssists > 0) {
+        const aPill = document.createElement('span');
+        aPill.className = 'assist-pill';
+        aPill.innerText = '🍎 ' + sAssists;
+        pills.appendChild(aPill);
+      }
 
-      goalControls.append(pill, undoBtn);
-      badge.appendChild(goalControls);
+      badge.appendChild(pills);
     }
     onIceContainer.appendChild(badge);
   });
@@ -393,6 +482,27 @@ function render() {
     goalGroup.append(gMinus, gLabel, gPlus);
     rightDiv.appendChild(goalGroup);
 
+    const assistGroup = document.createElement('div');
+    assistGroup.className = 'stat-group';
+
+    const aMinus = document.createElement('button');
+    aMinus.className = 'btn-mini';
+    aMinus.innerText = '-';
+    aMinus.disabled = player.assists === 0;
+    aMinus.onclick = () => adjustPlayerAssist(i, -1);
+
+    const aLabel = document.createElement('span');
+    aLabel.className = 'stat-label stat-assists';
+    aLabel.innerText = 'A: ' + player.assists;
+
+    const aPlus = document.createElement('button');
+    aPlus.className = 'btn-mini';
+    aPlus.innerText = '+';
+    aPlus.onclick = () => adjustPlayerAssist(i, 1);
+
+    assistGroup.append(aMinus, aLabel, aPlus);
+    rightDiv.appendChild(assistGroup);
+
     const pmGroup = document.createElement('div');
     pmGroup.className = 'stat-group';
 
@@ -424,6 +534,8 @@ function render() {
     row.appendChild(rightDiv);
     rosterContainer.appendChild(row);
   });
+
+  renderModal();
 }
 
 if (typeof document !== 'undefined') {
@@ -434,8 +546,9 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
-    getState: () => ({ roster, oppGoals, pointer, shiftNumber, currentLine, history, shiftGoalsByShift, skatersCount }),
+    getState: () => ({ roster, oppGoals, pointer, shiftNumber, currentLine, history, shiftGoalsByShift, shiftAssistsByShift, skatersCount, activeModalPlayer }),
     getCurrentShiftGoals,
+    getCurrentShiftAssists,
     save,
     getSlice,
     syncCurrentLine,
@@ -444,7 +557,10 @@ if (typeof module !== 'undefined' && module.exports) {
     handleCountChange,
     scorePlayerGoal,
     removePlayerGoal,
+    scorePlayerAssist,
+    removePlayerAssist,
     adjustPlayerGoal,
+    adjustPlayerAssist,
     adjustPlayerPlusMinus,
     changeOppScore,
     resetGame,
@@ -453,6 +569,10 @@ if (typeof module !== 'undefined' && module.exports) {
     randomizeRoster,
     nextShift,
     prevShift,
+    openPlayerModal,
+    closePlayerModal,
+    modalAdjustGoal,
+    modalAdjustAssist,
     formatPlusMinus,
     formatStatsExport
   };

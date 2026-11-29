@@ -34,10 +34,9 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .ice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 12px 0; }
 .player-badge { background: #ebf8ff; border: 2px solid #3182ce; color: #2b6cb0; padding: 12px 8px; border-radius: 8px; text-align: center; font-weight: bold; cursor: pointer; user-select: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .player-badge:active { transform: scale(0.96); background: #bee3f8; }
-.goal-controls { display: inline-flex; align-items: center; gap: 4px; }
+.shift-pills { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
 .goal-pill { background: #2b6cb0; color: white; font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; }
-.goal-undo-btn { background: #e53e3e; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 0.8rem; font-weight: bold; line-height: 1; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.goal-undo-btn:active { background: #c53030; transform: scale(0.92); }
+.assist-pill { background: #6b46c1; color: white; font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; }
 .tap-hint { font-size: 0.75rem; color: #718096; }
 .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
 
@@ -51,6 +50,7 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .stat-group { display: flex; align-items: center; gap: 4px; background: #f7fafc; border: 1px solid #e2e8f0; padding: 3px 6px; border-radius: 6px; }
 .stat-label { font-size: 0.8rem; font-weight: bold; min-width: 44px; text-align: center; }
 .stat-goals { color: #2b6cb0; }
+.stat-assists { color: #6b46c1; }
 .stat-plus { color: #2f855a; }
 .stat-minus { color: #c53030; }
 .stat-even { color: #4a5568; }
@@ -65,4 +65,18 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .btn-sheets:active { background: #276749; }
 .btn-md { background: #2d3748; }
 .btn-md:active { background: #1a202c; }
+
+/* Player Shift Stats Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(26, 32, 44, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+.modal-overlay.hidden { display: none; }
+.modal-card { background: white; width: 100%; max-width: 340px; border-radius: 14px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+.modal-header { text-align: center; margin-bottom: 16px; }
+.modal-header h3 { margin: 0; font-size: 1.25rem; color: #1a202c; }
+.modal-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #edf2f7; }
+.modal-stat-label { font-size: 1.05rem; font-weight: bold; color: #2d3748; }
+.modal-stat-controls { display: flex; align-items: center; gap: 12px; }
+.btn-modal-step { width: 42px; height: 42px; font-size: 1.3rem; padding: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.modal-stat-value { font-size: 1.3rem; font-weight: 800; min-width: 28px; text-align: center; color: #1a202c; }
+.btn-modal-close { width: 100%; margin-top: 16px; padding: 12px; font-size: 1rem; background: #4a5568; }
+.btn-modal-close:active { background: #2d3748; }
 

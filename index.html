@@ -47,7 +47,7 @@
   <div class="card">
     <div class="card-header">
       <h2>🟢 On The Ice (Shift #<span id="shiftNum">1</span>)</h2>
-      <span class="tap-hint">Tap player to score 🚨</span>
+      <span class="tap-hint">Tap player to log stats</span>
     </div>
     <div id="onIce" class="ice-grid"></div>
     <h3 class="up-next-title">⏭️ Up Next</h3>
@@ -73,6 +73,32 @@
     <div class="export-actions">
       <button id="btnExportSheets" class="btn-export btn-sheets" onclick="exportStats('sheets', this)">📊 Copy for Sheets</button>
       <button id="btnExportMd" class="btn-export btn-md" onclick="exportStats('markdown', this)">📝 Copy Markdown</button>
+    </div>
+  </div>
+
+  <!-- Player Shift Stats Modal -->
+  <div id="playerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalPlayerName">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalPlayerName"></h3>
+      </div>
+      <div class="modal-stat-row">
+        <span class="modal-stat-label">🚨 Goals</span>
+        <div class="modal-stat-controls">
+          <button id="modalGoalMinus" type="button" class="btn-modal-step" onclick="modalAdjustGoal(-1)">−</button>
+          <span id="modalGoalCount" class="modal-stat-value">0</span>
+          <button id="modalGoalPlus" type="button" class="btn-modal-step" onclick="modalAdjustGoal(1)">+</button>
+        </div>
+      </div>
+      <div class="modal-stat-row">
+        <span class="modal-stat-label">🍎 Assists</span>
+        <div class="modal-stat-controls">
+          <button id="modalAssistMinus" type="button" class="btn-modal-step" onclick="modalAdjustAssist(-1)">−</button>
+          <span id="modalAssistCount" class="modal-stat-value">0</span>
+          <button id="modalAssistPlus" type="button" class="btn-modal-step" onclick="modalAdjustAssist(1)">+</button>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-close" onclick="closePlayerModal()">Close</button>
     </div>
   </div>
 
