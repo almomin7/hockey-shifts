@@ -1,2 +1,3 @@
-1. Cannot remove a goal on the current shift.
-2. Decrementing a player's goal doesn't change plus/minus.
+1. Failing tests.
+2. Export seems to be missing times.
+
