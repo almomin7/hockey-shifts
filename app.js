@@ -20,6 +20,9 @@ let shiftGoalsByShift = new Map();
 let shiftAssistsByShift = new Map();
 let shiftGaByShift = new Map();
 let shiftLineByShift = new Map();
+let shiftTimesByShift = new Map();
+let shiftGoalTimesByShift = new Map();
+let shiftAssistTimesByShift = new Map();
 let skatersCount = 4;
 let activeModalPlayer = null;
 let activeRosterIndex = null;
@@ -43,10 +46,41 @@ function initFromStorage() {
   shiftAssistsByShift = new Map();
   shiftGaByShift = new Map();
   shiftLineByShift = new Map();
+  shiftTimesByShift = new Map();
+  shiftGoalTimesByShift = new Map();
+  shiftAssistTimesByShift = new Map();
   skatersCount = 4;
   activeModalPlayer = null;
   activeRosterIndex = null;
+  recordShiftStart(shiftNumber);
   syncCurrentLine();
+}
+
+function recordShiftStart(num = shiftNumber, now = Date.now()) {
+  if (!shiftTimesByShift.has(num)) {
+    shiftTimesByShift.set(num, { start: now, end: null });
+  }
+}
+
+function recordShiftEnd(num = shiftNumber, now = Date.now()) {
+  const entry = shiftTimesByShift.get(num);
+  if (entry && entry.end === null) {
+    entry.end = now;
+  }
+}
+
+function getCurrentShiftGoalTimes() {
+  if (!shiftGoalTimesByShift.has(shiftNumber)) {
+    shiftGoalTimesByShift.set(shiftNumber, new Map());
+  }
+  return shiftGoalTimesByShift.get(shiftNumber);
+}
+
+function getCurrentShiftAssistTimes() {
+  if (!shiftAssistTimesByShift.has(shiftNumber)) {
+    shiftAssistTimesByShift.set(shiftNumber, new Map());
+  }
+  return shiftAssistTimesByShift.get(shiftNumber);
 }
 
 function getCurrentShiftGoals() {
@@ -114,6 +148,9 @@ function scorePlayerGoal(player) {
   player.goals++;
   const sGoalsMap = getCurrentShiftGoals();
   sGoalsMap.set(player, (sGoalsMap.get(player) || 0) + 1);
+  const gTimesMap = getCurrentShiftGoalTimes();
+  if (!gTimesMap.has(player)) gTimesMap.set(player, []);
+  gTimesMap.get(player).push(Date.now());
   currentLine.forEach(p => { p.plusMinus++; });
   save();
   render();
@@ -125,6 +162,8 @@ function removePlayerGoal(player) {
   if (player.goals <= 0 || sGoals <= 0) return;
   player.goals--;
   sGoalsMap.set(player, sGoals - 1);
+  const gTimes = getCurrentShiftGoalTimes().get(player);
+  if (gTimes && gTimes.length > 0) gTimes.pop();
   currentLine.forEach(p => { p.plusMinus--; });
   save();
   render();
@@ -134,6 +173,9 @@ function scorePlayerAssist(player) {
   player.assists++;
   const sAssistsMap = getCurrentShiftAssists();
   sAssistsMap.set(player, (sAssistsMap.get(player) || 0) + 1);
+  const aTimesMap = getCurrentShiftAssistTimes();
+  if (!aTimesMap.has(player)) aTimesMap.set(player, []);
+  aTimesMap.get(player).push(Date.now());
   save();
   render();
 }
@@ -144,6 +186,8 @@ function removePlayerAssist(player) {
   if (player.assists <= 0 || sAssists <= 0) return;
   player.assists--;
   sAssistsMap.set(player, sAssists - 1);
+  const aTimes = getCurrentShiftAssistTimes().get(player);
+  if (aTimes && aTimes.length > 0) aTimes.pop();
   save();
   render();
 }
@@ -192,8 +236,12 @@ function resetGame() {
   shiftAssistsByShift.clear();
   shiftGaByShift.clear();
   shiftLineByShift.clear();
+  shiftTimesByShift.clear();
+  shiftGoalTimesByShift.clear();
+  shiftAssistTimesByShift.clear();
   activeModalPlayer = null;
   activeRosterIndex = null;
+  recordShiftStart(shiftNumber);
   syncCurrentLine();
   save();
   render();
@@ -247,8 +295,12 @@ function randomizeRoster() {
   shiftAssistsByShift.clear();
   shiftGaByShift.clear();
   shiftLineByShift.clear();
+  shiftTimesByShift.clear();
+  shiftGoalTimesByShift.clear();
+  shiftAssistTimesByShift.clear();
   activeModalPlayer = null;
   activeRosterIndex = null;
+  recordShiftStart(shiftNumber);
   syncCurrentLine();
   save();
   render();
@@ -279,12 +331,30 @@ function formatPlusMinus(val) {
   return val > 0 ? '+' + val : val.toString();
 }
 
-function formatStatList(statMap) {
+function formatTime(ts) {
+  if (ts === null || ts === undefined) return '';
+  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function formatDuration(ms) {
+  if (ms === null || ms === undefined) return '';
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return mins + ':' + String(secs).padStart(2, '0');
+}
+
+function formatStatList(statMap, timeMap) {
   if (!statMap) return '';
   const entries = [];
   statMap.forEach((count, player) => {
     if (count > 0) {
-      entries.push(count > 1 ? player.name + ' (' + count + ')' : player.name);
+      const times = timeMap && timeMap.get(player);
+      if (times && times.length > 0) {
+        entries.push(player.name + ' (' + times.map(formatTime).join(', ') + ')');
+      } else {
+        entries.push(count > 1 ? player.name + ' (' + count + ')' : player.name);
+      }
     }
   });
   return entries.join(', ');
@@ -296,17 +366,26 @@ function getShiftExportRows() {
     const line = shiftLineByShift.get(num) || [];
     const goalsMap = shiftGoalsByShift.get(num);
     const assistsMap = shiftAssistsByShift.get(num);
+    const goalTimesMap = shiftGoalTimesByShift.get(num);
+    const assistTimesMap = shiftAssistTimesByShift.get(num);
+    const times = shiftTimesByShift.get(num);
+    const start = times && times.start !== null ? formatTime(times.start) : '';
+    const end = times && times.end !== null ? formatTime(times.end) : '';
+    const duration = times && times.start !== null && times.end !== null ? formatDuration(times.end - times.start) : '';
     let gf = 0;
     if (goalsMap) goalsMap.forEach(c => { gf += c; });
     const ga = shiftGaByShift.get(num) || 0;
     return {
       shiftNumber: num,
+      start,
+      end,
+      duration,
       players: line.map(p => p.name).join(', '),
       gf,
       ga,
       pm: formatPlusMinus(gf - ga),
-      goals: formatStatList(goalsMap),
-      assists: formatStatList(assistsMap)
+      goals: formatStatList(goalsMap, goalTimesMap),
+      assists: formatStatList(assistsMap, assistTimesMap)
     };
   });
 }
@@ -326,9 +405,9 @@ function formatStatsExport(format) {
     roster.forEach(p => {
       lines.push(p.name + '\t' + p.goals + '\t' + p.assists + '\t' + formatPlusMinus(p.plusMinus));
     });
-    lines.push('', 'Shift\tPlayers\tGF\tGA\tPM\tGoals\tAssists');
+    lines.push('', 'Shift\tStart\tEnd\tDuration\tPlayers\tGF\tGA\tPM\tGoals\tAssists');
     shiftRows.forEach(s => {
-      lines.push(s.shiftNumber + '\t' + s.players + '\t' + s.gf + '\t' + s.ga + '\t' + s.pm + '\t' + s.goals + '\t' + s.assists);
+      lines.push(s.shiftNumber + '\t' + s.start + '\t' + s.end + '\t' + s.duration + '\t' + s.players + '\t' + s.gf + '\t' + s.ga + '\t' + s.pm + '\t' + s.goals + '\t' + s.assists);
     });
     return lines.join('\n');
   }
@@ -343,9 +422,9 @@ function formatStatsExport(format) {
   roster.forEach(p => {
     lines.push('| ' + p.name + ' | ' + p.goals + ' | ' + p.assists + ' | ' + formatPlusMinus(p.plusMinus) + ' |');
   });
-  lines.push('', '#### Shift Summary', '| Shift | Players | GF | GA | PM | Goals | Assists |', '| :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
+  lines.push('', '#### Shift Summary', '| Shift | Start | End | Duration | Players | GF | GA | PM | Goals | Assists |', '| :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
   shiftRows.forEach(s => {
-    lines.push('| ' + s.shiftNumber + ' | ' + s.players + ' | ' + s.gf + ' | ' + s.ga + ' | ' + s.pm + ' | ' + (s.goals || '—') + ' | ' + (s.assists || '—') + ' |');
+    lines.push('| ' + s.shiftNumber + ' | ' + (s.start || '—') + ' | ' + (s.end || '—') + ' | ' + (s.duration || '—') + ' | ' + s.players + ' | ' + s.gf + ' | ' + s.ga + ' | ' + s.pm + ' | ' + (s.goals || '—') + ' | ' + (s.assists || '—') + ' |');
   });
   return lines.join('\n');
 }
@@ -600,9 +679,16 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
-    getState: () => ({ roster, oppGoals, pointer, shiftNumber, currentLine, history, shiftGoalsByShift, shiftAssistsByShift, skatersCount, activeModalPlayer, activeRosterIndex }),
+    getState: () => ({
+      roster, oppGoals, pointer, shiftNumber, currentLine, history,
+      shiftGoalsByShift, shiftAssistsByShift, shiftTimesByShift,
+      shiftGoalTimesByShift, shiftAssistTimesByShift,
+      skatersCount, activeModalPlayer, activeRosterIndex
+    }),
     getCurrentShiftGoals,
     getCurrentShiftAssists,
+    formatTime,
+    formatDuration,
     save,
     getSlice,
     syncCurrentLine,

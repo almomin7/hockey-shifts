@@ -502,9 +502,9 @@ describe('Suite 5: Formatting & Export Logic', () => {
     assert.equal(lines[6], '| #26 Margot | 1 | 0 | +1 |');
     assert.equal(lines[14], '');
     assert.equal(lines[15], '#### Shift Summary');
-    assert.equal(lines[16], '| Shift | Players | GF | GA | PM | Goals | Assists |');
-    assert.equal(lines[17], '| :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
-    assert.equal(lines[18], '| 1 | #19 Maudu, #26 Margot, #27 Auden, #33 Cyrus | 1 | 0 | +1 | #26 Margot | #19 Maudu |');
-    assert.equal(lines[19], '| 2 | #35 Chapel, #38 Nicolas, #41 August, #44 Theodore | 0 | 1 | -1 | — | — |');
+    assert.equal(lines[16], '| Shift | Start | End | Duration | Players | GF | GA | PM | Goals | Assists |');
+    assert.equal(lines[17], '| :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
+    assert.equal(lines[18], '| 1 | 04:46:21 PM | — | — | #19 Maudu, #26 Margot, #27 Auden, #33 Cyrus | 1 | 0 | +1 | #26 Margot | #19 Maudu |');
+    assert.equal(lines[19], '| 2 | 04:46:21 PM | — | — | #35 Chapel, #38 Nicolas, #41 August, #44 Theodore | 0 | 1 | -1 | — | — |');
   });
 });
