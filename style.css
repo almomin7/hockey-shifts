@@ -40,23 +40,19 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .tap-hint { font-size: 0.75rem; color: #718096; }
 .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
 
-/* Roster & Inline Name Editing */
+/* Roster */
 .btn-shuffle { background: #805ad5; padding: 6px 12px; font-size: 0.9rem; }
-.roster-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #edf2f7; gap: 8px; }
-.player-name { font-weight: 600; cursor: pointer; border-bottom: 1px dashed #cbd5e0; padding: 2px 4px; border-radius: 4px; }
-.player-name:hover { background: #edf2f7; }
-.edit-name-input { font-size: 0.95rem; font-weight: 600; padding: 4px 8px; border: 2px solid #3182ce; border-radius: 6px; width: 130px; flex: none; }
+.roster-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px; border-bottom: 1px solid #edf2f7; gap: 8px; cursor: pointer; border-radius: 6px; }
+.roster-item:hover { background: #f7fafc; }
+.roster-item:active { background: #edf2f7; }
+.player-name { font-weight: 600; }
 .roster-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.stat-group { display: flex; align-items: center; gap: 4px; background: #f7fafc; border: 1px solid #e2e8f0; padding: 3px 6px; border-radius: 6px; }
-.stat-label { font-size: 0.8rem; font-weight: bold; min-width: 44px; text-align: center; }
+.stat-badge { font-size: 0.8rem; font-weight: bold; background: #f7fafc; border: 1px solid #e2e8f0; padding: 3px 8px; border-radius: 6px; }
 .stat-goals { color: #2b6cb0; }
 .stat-assists { color: #6b46c1; }
 .stat-plus { color: #2f855a; }
 .stat-minus { color: #c53030; }
 .stat-even { color: #4a5568; }
-.btn-mini { background: #cbd5e0; color: #1a202c; padding: 2px 7px; font-size: 0.85rem; border-radius: 4px; }
-.btn-mini:active { background: #a0aec0; }
-.remove-btn { background: #e53e3e; padding: 5px 8px; font-size: 0.8rem; }
 
 /* Export Buttons */
 .export-actions { display: flex; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #edf2f7; }
@@ -79,4 +75,11 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .modal-stat-value { font-size: 1.3rem; font-weight: 800; min-width: 28px; text-align: center; color: #1a202c; }
 .btn-modal-close { width: 100%; margin-top: 16px; padding: 12px; font-size: 1rem; background: #4a5568; }
 .btn-modal-close:active { background: #2d3748; }
+.modal-name-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.modal-input-label { font-size: 0.85rem; font-weight: bold; color: #4a5568; }
+.modal-name-input { width: 100%; box-sizing: border-box; font-size: 1rem; font-weight: 600; padding: 10px; border: 1px solid #cbd5e0; border-radius: 8px; }
+.modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.modal-actions .btn-modal-close { margin-top: 0; }
+.btn-modal-remove { width: 100%; padding: 10px; font-size: 0.95rem; background: #e53e3e; }
+.btn-modal-remove:active { background: #c53030; }
 

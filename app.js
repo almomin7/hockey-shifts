@@ -20,6 +20,7 @@ let shiftGoalsByShift = new Map();
 let shiftAssistsByShift = new Map();
 let skatersCount = 4;
 let activeModalPlayer = null;
+let activeRosterIndex = null;
 
 function initFromStorage() {
   const rawRoster = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyRoster') : null;
@@ -40,6 +41,7 @@ function initFromStorage() {
   shiftAssistsByShift = new Map();
   skatersCount = 4;
   activeModalPlayer = null;
+  activeRosterIndex = null;
   syncCurrentLine();
 }
 
@@ -182,6 +184,7 @@ function resetGame() {
   shiftGoalsByShift.clear();
   shiftAssistsByShift.clear();
   activeModalPlayer = null;
+  activeRosterIndex = null;
   syncCurrentLine();
   save();
   render();
@@ -205,33 +208,13 @@ function addPlayer(nameArg) {
   }
 }
 
-function startEditPlayer(index, nameSpan) {
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'edit-name-input';
-  input.value = roster[index].name;
-
-  let finished = false;
-  const finishEdit = (commit) => {
-    if (finished) return;
-    finished = true;
-    const updatedName = input.value.trim();
-    if (commit && updatedName) {
-      roster[index].name = updatedName;
-      save();
-    }
-    render();
-  };
-
-  input.onkeydown = (e) => {
-    if (e.key === 'Enter') finishEdit(true);
-    if (e.key === 'Escape') finishEdit(false);
-  };
-  input.onblur = () => finishEdit(true);
-
-  nameSpan.replaceWith(input);
-  input.focus();
-  input.select();
+function updateRosterPlayerName(index, newName) {
+  const trimmed = typeof newName === 'string' ? newName.trim() : '';
+  if (!trimmed || index < 0 || index >= roster.length) return false;
+  roster[index].name = trimmed;
+  save();
+  render();
+  return true;
 }
 
 function removePlayer(index) {
@@ -254,6 +237,7 @@ function randomizeRoster() {
   shiftGoalsByShift.clear();
   shiftAssistsByShift.clear();
   activeModalPlayer = null;
+  activeRosterIndex = null;
   syncCurrentLine();
   save();
   render();
@@ -372,6 +356,79 @@ function modalAdjustAssist(delta) {
   }
 }
 
+function openRosterModal(index) {
+  if (index < 0 || index >= roster.length) return;
+  activeRosterIndex = index;
+  renderRosterModal(true);
+}
+
+function closeRosterModal() {
+  if (typeof document !== 'undefined' && activeRosterIndex !== null) {
+    const nameInput = document.getElementById('rosterModalNameInput');
+    if (nameInput) {
+      const trimmed = nameInput.value.trim();
+      if (trimmed && roster[activeRosterIndex] && roster[activeRosterIndex].name !== trimmed) {
+        roster[activeRosterIndex].name = trimmed;
+        save();
+      }
+    }
+  }
+  activeRosterIndex = null;
+  renderRosterModal();
+  render();
+}
+
+function modalRosterAdjustGoal(delta) {
+  if (activeRosterIndex === null) return;
+  adjustPlayerGoal(activeRosterIndex, delta);
+}
+
+function modalRosterAdjustAssist(delta) {
+  if (activeRosterIndex === null) return;
+  adjustPlayerAssist(activeRosterIndex, delta);
+}
+
+function modalRosterAdjustPlusMinus(delta) {
+  if (activeRosterIndex === null) return;
+  adjustPlayerPlusMinus(activeRosterIndex, delta);
+}
+
+function modalRosterRemovePlayer() {
+  if (activeRosterIndex === null) return;
+  const idx = activeRosterIndex;
+  activeRosterIndex = null;
+  removePlayer(idx);
+}
+
+function renderRosterModal(syncNameInput = false) {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('rosterModal');
+  if (!modal) return;
+  if (activeRosterIndex === null || !roster[activeRosterIndex]) {
+    modal.classList.add('hidden');
+    return;
+  }
+  const player = roster[activeRosterIndex];
+  const nameInput = document.getElementById('rosterModalNameInput');
+  if (syncNameInput && nameInput) {
+    nameInput.value = player.name;
+    nameInput.onblur = () => {
+      const trimmed = nameInput.value.trim();
+      if (trimmed && roster[activeRosterIndex] && roster[activeRosterIndex].name !== trimmed) {
+        roster[activeRosterIndex].name = trimmed;
+        save();
+        render();
+      }
+    };
+  }
+  document.getElementById('rosterGoalCount').innerText = player.goals;
+  document.getElementById('rosterGoalMinus').disabled = player.goals === 0;
+  document.getElementById('rosterAssistCount').innerText = player.assists;
+  document.getElementById('rosterAssistMinus').disabled = player.assists === 0;
+  document.getElementById('rosterPmCount').innerText = formatPlusMinus(player.plusMinus);
+  modal.classList.remove('hidden');
+}
+
 function renderModal() {
   if (typeof document === 'undefined') return;
   const modal = document.getElementById('playerModal');
@@ -450,92 +507,37 @@ function render() {
   roster.forEach((player, i) => {
     const row = document.createElement('div');
     row.className = 'roster-item';
+    row.title = 'Tap to edit player';
+    row.onclick = () => openRosterModal(i);
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'player-name';
-    nameSpan.title = 'Tap to edit name';
     nameSpan.innerText = player.name;
-    nameSpan.onclick = () => startEditPlayer(i, nameSpan);
     row.appendChild(nameSpan);
 
     const rightDiv = document.createElement('div');
     rightDiv.className = 'roster-right';
 
-    const goalGroup = document.createElement('div');
-    goalGroup.className = 'stat-group';
+    const gBadge = document.createElement('span');
+    gBadge.className = 'stat-badge stat-goals';
+    gBadge.innerText = 'G: ' + player.goals;
 
-    const gMinus = document.createElement('button');
-    gMinus.className = 'btn-mini';
-    gMinus.innerText = '-';
-    gMinus.disabled = player.goals === 0;
-    gMinus.onclick = () => adjustPlayerGoal(i, -1);
+    const aBadge = document.createElement('span');
+    aBadge.className = 'stat-badge stat-assists';
+    aBadge.innerText = 'A: ' + player.assists;
 
-    const gLabel = document.createElement('span');
-    gLabel.className = 'stat-label stat-goals';
-    gLabel.innerText = 'G: ' + player.goals;
-
-    const gPlus = document.createElement('button');
-    gPlus.className = 'btn-mini';
-    gPlus.innerText = '+';
-    gPlus.onclick = () => adjustPlayerGoal(i, 1);
-
-    goalGroup.append(gMinus, gLabel, gPlus);
-    rightDiv.appendChild(goalGroup);
-
-    const assistGroup = document.createElement('div');
-    assistGroup.className = 'stat-group';
-
-    const aMinus = document.createElement('button');
-    aMinus.className = 'btn-mini';
-    aMinus.innerText = '-';
-    aMinus.disabled = player.assists === 0;
-    aMinus.onclick = () => adjustPlayerAssist(i, -1);
-
-    const aLabel = document.createElement('span');
-    aLabel.className = 'stat-label stat-assists';
-    aLabel.innerText = 'A: ' + player.assists;
-
-    const aPlus = document.createElement('button');
-    aPlus.className = 'btn-mini';
-    aPlus.innerText = '+';
-    aPlus.onclick = () => adjustPlayerAssist(i, 1);
-
-    assistGroup.append(aMinus, aLabel, aPlus);
-    rightDiv.appendChild(assistGroup);
-
-    const pmGroup = document.createElement('div');
-    pmGroup.className = 'stat-group';
-
-    const pmMinus = document.createElement('button');
-    pmMinus.className = 'btn-mini';
-    pmMinus.innerText = '-';
-    pmMinus.onclick = () => adjustPlayerPlusMinus(i, -1);
-
-    const pmLabel = document.createElement('span');
     const pmClass = player.plusMinus > 0 ? 'stat-plus' : (player.plusMinus < 0 ? 'stat-minus' : 'stat-even');
-    pmLabel.className = 'stat-label ' + pmClass;
-    pmLabel.innerText = formatPlusMinus(player.plusMinus);
+    const pmBadge = document.createElement('span');
+    pmBadge.className = 'stat-badge ' + pmClass;
+    pmBadge.innerText = formatPlusMinus(player.plusMinus);
 
-    const pmPlus = document.createElement('button');
-    pmPlus.className = 'btn-mini';
-    pmPlus.innerText = '+';
-    pmPlus.onclick = () => adjustPlayerPlusMinus(i, 1);
-
-    pmGroup.append(pmMinus, pmLabel, pmPlus);
-    rightDiv.appendChild(pmGroup);
-
-    const remBtn = document.createElement('button');
-    remBtn.className = 'remove-btn';
-    remBtn.innerText = '✕';
-    remBtn.title = 'Remove player';
-    remBtn.onclick = () => removePlayer(i);
-    rightDiv.appendChild(remBtn);
-
+    rightDiv.append(gBadge, aBadge, pmBadge);
     row.appendChild(rightDiv);
     rosterContainer.appendChild(row);
   });
 
   renderModal();
+  renderRosterModal();
 }
 
 if (typeof document !== 'undefined') {
@@ -546,7 +548,7 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
-    getState: () => ({ roster, oppGoals, pointer, shiftNumber, currentLine, history, shiftGoalsByShift, shiftAssistsByShift, skatersCount, activeModalPlayer }),
+    getState: () => ({ roster, oppGoals, pointer, shiftNumber, currentLine, history, shiftGoalsByShift, shiftAssistsByShift, skatersCount, activeModalPlayer, activeRosterIndex }),
     getCurrentShiftGoals,
     getCurrentShiftAssists,
     save,
@@ -565,6 +567,7 @@ if (typeof module !== 'undefined' && module.exports) {
     changeOppScore,
     resetGame,
     addPlayer,
+    updateRosterPlayerName,
     removePlayer,
     randomizeRoster,
     nextShift,
@@ -573,6 +576,12 @@ if (typeof module !== 'undefined' && module.exports) {
     closePlayerModal,
     modalAdjustGoal,
     modalAdjustAssist,
+    openRosterModal,
+    closeRosterModal,
+    modalRosterAdjustGoal,
+    modalRosterAdjustAssist,
+    modalRosterAdjustPlusMinus,
+    modalRosterRemovePlayer,
     formatPlusMinus,
     formatStatsExport
   };

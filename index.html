@@ -102,6 +102,47 @@
     </div>
   </div>
 
+  <!-- Roster Player Edit Modal -->
+  <div id="rosterModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rosterModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="rosterModalTitle">Edit Player</h3>
+      </div>
+      <div class="modal-name-row">
+        <label for="rosterModalNameInput" class="modal-input-label">Name</label>
+        <input type="text" id="rosterModalNameInput" class="modal-name-input" placeholder="Player name" onkeydown="if(event.key==='Enter'){this.blur();}">
+      </div>
+      <div class="modal-stat-row">
+        <span class="modal-stat-label">🚨 Goals</span>
+        <div class="modal-stat-controls">
+          <button id="rosterGoalMinus" type="button" class="btn-modal-step" onclick="modalRosterAdjustGoal(-1)">−</button>
+          <span id="rosterGoalCount" class="modal-stat-value">0</span>
+          <button id="rosterGoalPlus" type="button" class="btn-modal-step" onclick="modalRosterAdjustGoal(1)">+</button>
+        </div>
+      </div>
+      <div class="modal-stat-row">
+        <span class="modal-stat-label">🍎 Assists</span>
+        <div class="modal-stat-controls">
+          <button id="rosterAssistMinus" type="button" class="btn-modal-step" onclick="modalRosterAdjustAssist(-1)">−</button>
+          <span id="rosterAssistCount" class="modal-stat-value">0</span>
+          <button id="rosterAssistPlus" type="button" class="btn-modal-step" onclick="modalRosterAdjustAssist(1)">+</button>
+        </div>
+      </div>
+      <div class="modal-stat-row">
+        <span class="modal-stat-label">📊 +/-</span>
+        <div class="modal-stat-controls">
+          <button id="rosterPmMinus" type="button" class="btn-modal-step" onclick="modalRosterAdjustPlusMinus(-1)">−</button>
+          <span id="rosterPmCount" class="modal-stat-value">0</span>
+          <button id="rosterPmPlus" type="button" class="btn-modal-step" onclick="modalRosterAdjustPlusMinus(1)">+</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-remove" onclick="modalRosterRemovePlayer()">🗑️ Remove from Roster</button>
+        <button type="button" class="btn-modal-close" onclick="closeRosterModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

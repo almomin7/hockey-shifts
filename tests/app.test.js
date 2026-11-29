@@ -406,6 +406,31 @@ describe('Suite 4: Roster Management', () => {
     assert.equal(state.currentLine[0].name, '#19 Maudu');
   });
 
+  it('roster modal edits player name, adjusts goals/assists/plusMinus, removes player, and closes', () => {
+    app.openRosterModal(1);
+    assert.equal(app.getState().activeRosterIndex, 1);
+
+    assert.equal(app.updateRosterPlayerName(1, '  #26 Maggie  '), true);
+    assert.equal(app.updateRosterPlayerName(1, '   '), false);
+    assert.equal(app.getState().roster[1].name, '#26 Maggie');
+
+    app.modalRosterAdjustGoal(1);
+    app.modalRosterAdjustAssist(1);
+    app.modalRosterAdjustPlusMinus(-2);
+    assert.equal(app.getState().roster[1].goals, 1);
+    assert.equal(app.getState().roster[1].assists, 1);
+    assert.equal(app.getState().roster[1].plusMinus, -2);
+
+    app.closeRosterModal();
+    assert.equal(app.getState().activeRosterIndex, null);
+
+    app.openRosterModal(1);
+    app.modalRosterRemovePlayer();
+    assert.equal(app.getState().activeRosterIndex, null);
+    assert.equal(app.getState().roster.length, 8);
+    assert.equal(app.getState().roster.some(p => p.name === '#26 Maggie'), false);
+  });
+
   it('randomizeRoster preserves all players, resets pointer and shiftGoals, and records history', () => {
     const beforeNames = app.getState().roster.map(p => p.name).sort();
     app.scorePlayerGoal(app.getState().currentLine[0]);
