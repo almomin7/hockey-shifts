@@ -34,7 +34,10 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .ice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 12px 0; }
 .player-badge { background: #ebf8ff; border: 2px solid #3182ce; color: #2b6cb0; padding: 12px 8px; border-radius: 8px; text-align: center; font-weight: bold; cursor: pointer; user-select: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .player-badge:active { transform: scale(0.96); background: #bee3f8; }
+.goal-controls { display: inline-flex; align-items: center; gap: 4px; }
 .goal-pill { background: #2b6cb0; color: white; font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; }
+.goal-undo-btn { background: #e53e3e; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 0.8rem; font-weight: bold; line-height: 1; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.goal-undo-btn:active { background: #c53030; transform: scale(0.92); }
 .tap-hint { font-size: 0.75rem; color: #718096; }
 .next-badge { background: #f0fff4; border: 1px dashed #38a169; color: #276749; padding: 8px; border-radius: 6px; text-align: center; font-size: 0.9rem; }
 

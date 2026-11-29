@@ -57,6 +57,14 @@ function scorePlayerGoal(player) {
   render();
 }
 
+function removePlayerGoal(player) {
+  if (player.goals <= 0) return;
+  player.goals--;
+  currentLine.forEach(p => { p.plusMinus--; });
+  save();
+  render();
+}
+
 function adjustPlayerGoal(index, delta) {
   if (roster[index].goals + delta >= 0) {
     roster[index].goals += delta;
@@ -257,10 +265,25 @@ function render() {
     badge.appendChild(nameSpan);
 
     if (player.goals > 0) {
+      const goalControls = document.createElement('div');
+      goalControls.className = 'goal-controls';
+
       const pill = document.createElement('span');
       pill.className = 'goal-pill';
       pill.innerText = '🚨 ' + player.goals;
-      badge.appendChild(pill);
+
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'goal-undo-btn';
+      undoBtn.title = 'Remove goal on this shift';
+      undoBtn.innerText = '−';
+      undoBtn.onclick = (e) => {
+        e.stopPropagation();
+        removePlayerGoal(player);
+      };
+
+      goalControls.append(pill, undoBtn);
+      badge.appendChild(goalControls);
     }
     onIceContainer.appendChild(badge);
   });
