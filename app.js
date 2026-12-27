@@ -11,6 +11,7 @@ const DEFAULT_ROSTER = [
 ];
 
 let roster = [];
+let usGoals = 0;
 let oppGoals = 0;
 let pointer = 0;
 let shiftNumber = 1;
@@ -36,6 +37,8 @@ function initFromStorage() {
         : { name: p.name, goals: p.goals || 0, assists: p.assists || 0, plusMinus: p.plusMinus || 0 })
     : DEFAULT_ROSTER.map(name => ({ name, goals: 0, assists: 0, plusMinus: 0 }));
 
+  const rawUs = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyUsGoals') : null;
+  usGoals = rawUs !== null ? (parseInt(rawUs) || 0) : roster.reduce((sum, p) => sum + p.goals, 0);
   const rawOpp = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyOppGoals') : null;
   oppGoals = parseInt(rawOpp) || 0;
   pointer = 0;
@@ -100,6 +103,7 @@ function getCurrentShiftAssists() {
 function save() {
   if (typeof localStorage === 'undefined') return;
   localStorage.setItem('hockeyRoster', JSON.stringify(roster));
+  localStorage.setItem('hockeyUsGoals', usGoals.toString());
   localStorage.setItem('hockeyOppGoals', oppGoals.toString());
 }
 
@@ -146,6 +150,7 @@ function handleCountChange() {
 
 function scorePlayerGoal(player) {
   player.goals++;
+  usGoals++;
   const sGoalsMap = getCurrentShiftGoals();
   sGoalsMap.set(player, (sGoalsMap.get(player) || 0) + 1);
   const gTimesMap = getCurrentShiftGoalTimes();
@@ -161,6 +166,7 @@ function removePlayerGoal(player) {
   const sGoals = sGoalsMap.get(player) || 0;
   if (player.goals <= 0 || sGoals <= 0) return;
   player.goals--;
+  usGoals = Math.max(0, usGoals - 1);
   sGoalsMap.set(player, sGoals - 1);
   const gTimes = getCurrentShiftGoalTimes().get(player);
   if (gTimes && gTimes.length > 0) gTimes.pop();
@@ -195,6 +201,7 @@ function removePlayerAssist(player) {
 function adjustPlayerGoal(index, delta) {
   if (roster[index].goals + delta >= 0) {
     roster[index].goals += delta;
+    usGoals = Math.max(0, usGoals + delta);
     save();
     render();
   }
@@ -228,6 +235,7 @@ function changeOppScore(delta) {
 function resetGame() {
   if (!confirm('Start a new game? This resets all goals, assists, and +/- to 0 and returns to Shift #1.')) return;
   roster.forEach(p => { p.goals = 0; p.assists = 0; p.plusMinus = 0; });
+  usGoals = 0;
   oppGoals = 0;
   pointer = 0;
   shiftNumber = 1;
@@ -391,7 +399,7 @@ function getShiftExportRows() {
 }
 
 function formatStatsExport(format) {
-  const usTotal = roster.reduce((sum, p) => sum + p.goals, 0);
+  const usTotal = usGoals;
   const dateStr = new Date().toLocaleDateString();
   const shiftRows = getShiftExportRows();
 
@@ -581,7 +589,7 @@ function renderModal() {
 function render() {
   if (typeof document === 'undefined') return;
   const count = getSkatersCount();
-  document.getElementById('usScore').innerText = roster.reduce((sum, p) => sum + p.goals, 0);
+  document.getElementById('usScore').innerText = usGoals;
   document.getElementById('oppScore').innerText = oppGoals;
   document.getElementById('shiftNum').innerText = shiftNumber;
   document.getElementById('rosterCount').innerText = roster.length;

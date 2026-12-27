@@ -454,6 +454,15 @@ describe('Suite 4: Roster Management', () => {
     app.randomizeRoster();
     assert.equal(app.getState().history.length, 0);
   });
+
+  it('removing a player with goals does not decrement the team score (Bug #1)', () => {
+    const scorer = app.getState().currentLine[0];
+    app.scorePlayerGoal(scorer);
+    assert.equal(app.formatStatsExport('sheets').split('\n')[1], 'Mite Gold\t1\tOpponent\t0');
+
+    app.removePlayer(0);
+    assert.equal(app.formatStatsExport('sheets').split('\n')[1], 'Mite Gold\t1\tOpponent\t0');
+  });
 });
 
 describe('Suite 5: Formatting & Export Logic', () => {
