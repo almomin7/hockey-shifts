@@ -517,3 +517,44 @@ describe('Suite 5: Formatting & Export Logic', () => {
     assert.equal(lines[19], '| 2 | — | — | — | #35 Chapel, #38 Nicolas, #41 August, #44 Theodore | 0 | 1 | -1 | — | — |');
   });
 });
+
+describe('Suite 6: scoreBoard & scoreSheet Abstractions', () => {
+  it('scoreBoard initializes, clamps at 0, and resets', () => {
+    app.scoreBoard.init('3', '2', 0);
+    assert.deepEqual(app.scoreBoard.getScore(), { usGoals: 3, oppGoals: 2 });
+
+    app.scoreBoard.addUsGoal(-5);
+    assert.equal(app.scoreBoard.usGoals, 0);
+
+    assert.equal(app.scoreBoard.addOppGoal(-3), false);
+    assert.equal(app.scoreBoard.oppGoals, 2);
+
+    app.scoreBoard.reset();
+    assert.deepEqual(app.scoreBoard.getScore(), { usGoals: 0, oppGoals: 0 });
+  });
+
+  it('scoreSheet records and removes goals, assists, and oppGoals per shift', () => {
+    app.scoreSheet.clear();
+    const p1 = { name: '#10 Test', goals: 0, assists: 0, plusMinus: 0 };
+    const p2 = { name: '#20 Mate', goals: 0, assists: 0, plusMinus: 0 };
+    const line = [p1, p2];
+
+    app.scoreSheet.recordGoal(1, p1, line, 1000);
+    app.scoreSheet.recordAssist(1, p2, 1000);
+    app.scoreSheet.recordOppGoal(1, 1, line);
+
+    assert.equal(p1.goals, 1);
+    assert.equal(p2.assists, 1);
+    assert.equal(p1.plusMinus, 0);
+    assert.equal(p2.plusMinus, 0);
+
+    const summary = app.scoreSheet.getShiftSummary(1);
+    assert.equal(summary.gf, 1);
+    assert.equal(summary.ga, 1);
+    assert.equal(summary.pm, '0');
+
+    assert.equal(app.scoreSheet.removeGoal(1, p1, line), true);
+    assert.equal(app.scoreSheet.removeGoal(1, p1, line), false);
+    assert.equal(p1.goals, 0);
+  });
+});

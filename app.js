@@ -10,20 +10,120 @@ const DEFAULT_ROSTER = [
   '#46 John'
 ];
 
+const scoreBoard = {
+  usGoals: 0,
+  oppGoals: 0,
+  init(rawUs, rawOpp, fallbackUsGoals = 0) {
+    this.usGoals = rawUs !== null ? (parseInt(rawUs) || 0) : fallbackUsGoals;
+    this.oppGoals = parseInt(rawOpp) || 0;
+  },
+  save() {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem('hockeyUsGoals', this.usGoals.toString());
+    localStorage.setItem('hockeyOppGoals', this.oppGoals.toString());
+  },
+  reset() {
+    this.usGoals = 0;
+    this.oppGoals = 0;
+  },
+  addUsGoal(delta) {
+    this.usGoals = Math.max(0, this.usGoals + delta);
+  },
+  addOppGoal(delta) {
+    if (this.oppGoals + delta < 0) return false;
+    this.oppGoals += delta;
+    return true;
+  },
+  getScore() {
+    return { usGoals: this.usGoals, oppGoals: this.oppGoals };
+  }
+};
+
+const scoreSheet = {
+  shiftGoalsByShift: new Map(),
+  shiftAssistsByShift: new Map(),
+  shiftGaByShift: new Map(),
+  shiftGoalTimesByShift: new Map(),
+  shiftAssistTimesByShift: new Map(),
+  clear() {
+    this.shiftGoalsByShift.clear();
+    this.shiftAssistsByShift.clear();
+    this.shiftGaByShift.clear();
+    this.shiftGoalTimesByShift.clear();
+    this.shiftAssistTimesByShift.clear();
+  },
+  getShiftMap(map, shiftNum) {
+    if (!map.has(shiftNum)) map.set(shiftNum, new Map());
+    return map.get(shiftNum);
+  },
+  recordGoal(shiftNum, player, line, timestamp = Date.now()) {
+    player.goals++;
+    const sGoals = this.getShiftMap(this.shiftGoalsByShift, shiftNum);
+    sGoals.set(player, (sGoals.get(player) || 0) + 1);
+    const gTimes = this.getShiftMap(this.shiftGoalTimesByShift, shiftNum);
+    if (!gTimes.has(player)) gTimes.set(player, []);
+    gTimes.get(player).push(timestamp);
+    line.forEach(p => { p.plusMinus++; });
+  },
+  removeGoal(shiftNum, player, line) {
+    const sGoals = this.getShiftMap(this.shiftGoalsByShift, shiftNum);
+    const count = sGoals.get(player) || 0;
+    if (player.goals <= 0 || count <= 0) return false;
+    player.goals--;
+    sGoals.set(player, count - 1);
+    const gTimes = this.getShiftMap(this.shiftGoalTimesByShift, shiftNum).get(player);
+    if (gTimes && gTimes.length > 0) gTimes.pop();
+    line.forEach(p => { p.plusMinus--; });
+    return true;
+  },
+  recordAssist(shiftNum, player, timestamp = Date.now()) {
+    player.assists++;
+    const sAssists = this.getShiftMap(this.shiftAssistsByShift, shiftNum);
+    sAssists.set(player, (sAssists.get(player) || 0) + 1);
+    const aTimes = this.getShiftMap(this.shiftAssistTimesByShift, shiftNum);
+    if (!aTimes.has(player)) aTimes.set(player, []);
+    aTimes.get(player).push(timestamp);
+  },
+  removeAssist(shiftNum, player) {
+    const sAssists = this.getShiftMap(this.shiftAssistsByShift, shiftNum);
+    const count = sAssists.get(player) || 0;
+    if (player.assists <= 0 || count <= 0) return false;
+    player.assists--;
+    sAssists.set(player, count - 1);
+    const aTimes = this.getShiftMap(this.shiftAssistTimesByShift, shiftNum).get(player);
+    if (aTimes && aTimes.length > 0) aTimes.pop();
+    return true;
+  },
+  recordOppGoal(shiftNum, delta, line) {
+    const prevGa = this.shiftGaByShift.get(shiftNum) || 0;
+    this.shiftGaByShift.set(shiftNum, Math.max(0, prevGa + delta));
+    line.forEach(p => { p.plusMinus -= delta; });
+  },
+  getShiftSummary(shiftNum) {
+    const goalsMap = this.shiftGoalsByShift.get(shiftNum);
+    const assistsMap = this.shiftAssistsByShift.get(shiftNum);
+    const goalTimesMap = this.shiftGoalTimesByShift.get(shiftNum);
+    const assistTimesMap = this.shiftAssistTimesByShift.get(shiftNum);
+    let gf = 0;
+    if (goalsMap) goalsMap.forEach(c => { gf += c; });
+    const ga = this.shiftGaByShift.get(shiftNum) || 0;
+    return {
+      gf,
+      ga,
+      pm: formatPlusMinus(gf - ga),
+      goals: formatStatList(goalsMap, goalTimesMap),
+      assists: formatStatList(assistsMap, assistTimesMap)
+    };
+  }
+};
+
 let roster = [];
-let usGoals = 0;
-let oppGoals = 0;
 let pointer = 0;
 let shiftNumber = 1;
 let currentLine = [];
 let history = [];
-let shiftGoalsByShift = new Map();
-let shiftAssistsByShift = new Map();
-let shiftGaByShift = new Map();
 let shiftLineByShift = new Map();
 let shiftTimesByShift = new Map();
-let shiftGoalTimesByShift = new Map();
-let shiftAssistTimesByShift = new Map();
 let skatersCount = 4;
 let activeModalPlayer = null;
 let activeRosterIndex = null;
@@ -38,20 +138,15 @@ function initFromStorage() {
     : DEFAULT_ROSTER.map(name => ({ name, goals: 0, assists: 0, plusMinus: 0 }));
 
   const rawUs = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyUsGoals') : null;
-  usGoals = rawUs !== null ? (parseInt(rawUs) || 0) : roster.reduce((sum, p) => sum + p.goals, 0);
   const rawOpp = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyOppGoals') : null;
-  oppGoals = parseInt(rawOpp) || 0;
+  scoreBoard.init(rawUs, rawOpp, roster.reduce((sum, p) => sum + p.goals, 0));
   pointer = 0;
   shiftNumber = 1;
   currentLine = [];
   history = [];
-  shiftGoalsByShift = new Map();
-  shiftAssistsByShift = new Map();
-  shiftGaByShift = new Map();
+  scoreSheet.clear();
   shiftLineByShift = new Map();
   shiftTimesByShift = new Map();
-  shiftGoalTimesByShift = new Map();
-  shiftAssistTimesByShift = new Map();
   skatersCount = 4;
   activeModalPlayer = null;
   activeRosterIndex = null;
@@ -72,39 +167,18 @@ function recordShiftEnd(num = shiftNumber, now = Date.now()) {
   }
 }
 
-function getCurrentShiftGoalTimes() {
-  if (!shiftGoalTimesByShift.has(shiftNumber)) {
-    shiftGoalTimesByShift.set(shiftNumber, new Map());
-  }
-  return shiftGoalTimesByShift.get(shiftNumber);
-}
-
-function getCurrentShiftAssistTimes() {
-  if (!shiftAssistTimesByShift.has(shiftNumber)) {
-    shiftAssistTimesByShift.set(shiftNumber, new Map());
-  }
-  return shiftAssistTimesByShift.get(shiftNumber);
-}
-
 function getCurrentShiftGoals() {
-  if (!shiftGoalsByShift.has(shiftNumber)) {
-    shiftGoalsByShift.set(shiftNumber, new Map());
-  }
-  return shiftGoalsByShift.get(shiftNumber);
+  return scoreSheet.getShiftMap(scoreSheet.shiftGoalsByShift, shiftNumber);
 }
 
 function getCurrentShiftAssists() {
-  if (!shiftAssistsByShift.has(shiftNumber)) {
-    shiftAssistsByShift.set(shiftNumber, new Map());
-  }
-  return shiftAssistsByShift.get(shiftNumber);
+  return scoreSheet.getShiftMap(scoreSheet.shiftAssistsByShift, shiftNumber);
 }
 
 function save() {
   if (typeof localStorage === 'undefined') return;
   localStorage.setItem('hockeyRoster', JSON.stringify(roster));
-  localStorage.setItem('hockeyUsGoals', usGoals.toString());
-  localStorage.setItem('hockeyOppGoals', oppGoals.toString());
+  scoreBoard.save();
 }
 
 function getSlice(start, count) {
@@ -149,51 +223,27 @@ function handleCountChange() {
 }
 
 function scorePlayerGoal(player) {
-  player.goals++;
-  usGoals++;
-  const sGoalsMap = getCurrentShiftGoals();
-  sGoalsMap.set(player, (sGoalsMap.get(player) || 0) + 1);
-  const gTimesMap = getCurrentShiftGoalTimes();
-  if (!gTimesMap.has(player)) gTimesMap.set(player, []);
-  gTimesMap.get(player).push(Date.now());
-  currentLine.forEach(p => { p.plusMinus++; });
+  scoreSheet.recordGoal(shiftNumber, player, currentLine);
+  scoreBoard.addUsGoal(1);
   save();
   render();
 }
 
 function removePlayerGoal(player) {
-  const sGoalsMap = getCurrentShiftGoals();
-  const sGoals = sGoalsMap.get(player) || 0;
-  if (player.goals <= 0 || sGoals <= 0) return;
-  player.goals--;
-  usGoals = Math.max(0, usGoals - 1);
-  sGoalsMap.set(player, sGoals - 1);
-  const gTimes = getCurrentShiftGoalTimes().get(player);
-  if (gTimes && gTimes.length > 0) gTimes.pop();
-  currentLine.forEach(p => { p.plusMinus--; });
+  if (!scoreSheet.removeGoal(shiftNumber, player, currentLine)) return;
+  scoreBoard.addUsGoal(-1);
   save();
   render();
 }
 
 function scorePlayerAssist(player) {
-  player.assists++;
-  const sAssistsMap = getCurrentShiftAssists();
-  sAssistsMap.set(player, (sAssistsMap.get(player) || 0) + 1);
-  const aTimesMap = getCurrentShiftAssistTimes();
-  if (!aTimesMap.has(player)) aTimesMap.set(player, []);
-  aTimesMap.get(player).push(Date.now());
+  scoreSheet.recordAssist(shiftNumber, player);
   save();
   render();
 }
 
 function removePlayerAssist(player) {
-  const sAssistsMap = getCurrentShiftAssists();
-  const sAssists = sAssistsMap.get(player) || 0;
-  if (player.assists <= 0 || sAssists <= 0) return;
-  player.assists--;
-  sAssistsMap.set(player, sAssists - 1);
-  const aTimes = getCurrentShiftAssistTimes().get(player);
-  if (aTimes && aTimes.length > 0) aTimes.pop();
+  if (!scoreSheet.removeAssist(shiftNumber, player)) return;
   save();
   render();
 }
@@ -201,7 +251,7 @@ function removePlayerAssist(player) {
 function adjustPlayerGoal(index, delta) {
   if (roster[index].goals + delta >= 0) {
     roster[index].goals += delta;
-    usGoals = Math.max(0, usGoals + delta);
+    scoreBoard.addUsGoal(delta);
     save();
     render();
   }
@@ -222,11 +272,8 @@ function adjustPlayerPlusMinus(index, delta) {
 }
 
 function changeOppScore(delta) {
-  if (oppGoals + delta >= 0) {
-    oppGoals += delta;
-    const prevGa = shiftGaByShift.get(shiftNumber) || 0;
-    shiftGaByShift.set(shiftNumber, Math.max(0, prevGa + delta));
-    currentLine.forEach(p => { p.plusMinus -= delta; });
+  if (scoreBoard.addOppGoal(delta)) {
+    scoreSheet.recordOppGoal(shiftNumber, delta, currentLine);
     save();
     render();
   }
@@ -235,18 +282,11 @@ function changeOppScore(delta) {
 function resetGame() {
   if (!confirm('Start a new game? This resets all goals, assists, and +/- to 0 and returns to Shift #1.')) return;
   roster.forEach(p => { p.goals = 0; p.assists = 0; p.plusMinus = 0; });
-  usGoals = 0;
-  oppGoals = 0;
+  scoreBoard.reset();
   pointer = 0;
   shiftNumber = 1;
   history = [];
-  shiftGoalsByShift.clear();
-  shiftAssistsByShift.clear();
-  shiftGaByShift.clear();
-  shiftLineByShift.clear();
-  shiftTimesByShift.clear();
-  shiftGoalTimesByShift.clear();
-  shiftAssistTimesByShift.clear();
+  scoreSheet.clear();
   activeModalPlayer = null;
   activeRosterIndex = null;
   recordShiftStart(shiftNumber);
@@ -299,13 +339,9 @@ function randomizeRoster() {
     [roster[i], roster[j]] = [roster[j], roster[i]];
   }
   pointer = 0;
-  shiftGoalsByShift.clear();
-  shiftAssistsByShift.clear();
-  shiftGaByShift.clear();
+  scoreSheet.clear();
   shiftLineByShift.clear();
   shiftTimesByShift.clear();
-  shiftGoalTimesByShift.clear();
-  shiftAssistTimesByShift.clear();
   activeModalPlayer = null;
   activeRosterIndex = null;
   recordShiftStart(shiftNumber);
@@ -372,34 +408,24 @@ function getShiftExportRows() {
   const shiftNums = Array.from(shiftLineByShift.keys()).sort((a, b) => a - b);
   return shiftNums.map(num => {
     const line = shiftLineByShift.get(num) || [];
-    const goalsMap = shiftGoalsByShift.get(num);
-    const assistsMap = shiftAssistsByShift.get(num);
-    const goalTimesMap = shiftGoalTimesByShift.get(num);
-    const assistTimesMap = shiftAssistTimesByShift.get(num);
     const times = shiftTimesByShift.get(num);
     const start = times && times.start !== null ? formatTime(times.start) : '';
     const end = times && times.end !== null ? formatTime(times.end) : '';
     const duration = times && times.start !== null && times.end !== null ? formatDuration(times.end - times.start) : '';
-    let gf = 0;
-    if (goalsMap) goalsMap.forEach(c => { gf += c; });
-    const ga = shiftGaByShift.get(num) || 0;
+    const summary = scoreSheet.getShiftSummary(num);
     return {
       shiftNumber: num,
       start,
       end,
       duration,
       players: line.map(p => p.name).join(', '),
-      gf,
-      ga,
-      pm: formatPlusMinus(gf - ga),
-      goals: formatStatList(goalsMap, goalTimesMap),
-      assists: formatStatList(assistsMap, assistTimesMap)
+      ...summary
     };
   });
 }
 
 function formatStatsExport(format) {
-  const usTotal = usGoals;
+  const { usGoals: usTotal, oppGoals } = scoreBoard.getScore();
   const dateStr = new Date().toLocaleDateString();
   const shiftRows = getShiftExportRows();
 
@@ -589,6 +615,7 @@ function renderModal() {
 function render() {
   if (typeof document === 'undefined') return;
   const count = getSkatersCount();
+  const { usGoals, oppGoals } = scoreBoard.getScore();
   document.getElementById('usScore').innerText = usGoals;
   document.getElementById('oppScore').innerText = oppGoals;
   document.getElementById('shiftNum').innerText = shiftNumber;
@@ -688,11 +715,15 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
     getState: () => ({
-      roster, oppGoals, pointer, shiftNumber, currentLine, history,
-      shiftGoalsByShift, shiftAssistsByShift, shiftTimesByShift,
-      shiftGoalTimesByShift, shiftAssistTimesByShift,
+      roster, oppGoals: scoreBoard.oppGoals, pointer, shiftNumber, currentLine, history,
+      shiftGoalsByShift: scoreSheet.shiftGoalsByShift,
+      shiftAssistsByShift: scoreSheet.shiftAssistsByShift,
+      shiftTimesByShift,
+      shiftGoalTimesByShift: scoreSheet.shiftGoalTimesByShift,
+      shiftAssistTimesByShift: scoreSheet.shiftAssistTimesByShift,
       skatersCount, activeModalPlayer, activeRosterIndex
     }),
+    scoreBoard, scoreSheet,
     getCurrentShiftGoals,
     getCurrentShiftAssists,
     formatTime,
