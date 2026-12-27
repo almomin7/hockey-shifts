@@ -481,9 +481,9 @@ describe('Suite 5: Formatting & Export Logic', () => {
     assert.equal(lines[5], '#26 Margot\t0\t1\t-1');
     assert.equal(lines[8], '#35 Chapel\t2\t0\t+2');
     assert.equal(lines[13], '');
-    assert.equal(lines[14], 'Shift\tPlayers\tGF\tGA\tPM\tGoals\tAssists');
-    assert.equal(lines[15], '1\t#19 Maudu, #26 Margot, #27 Auden, #33 Cyrus\t1\t2\t-1\t#19 Maudu\t#26 Margot');
-    assert.equal(lines[16], '2\t#35 Chapel, #38 Nicolas, #41 August, #44 Theodore\t2\t0\t+2\t#35 Chapel (2)\t');
+    assert.equal(lines[14], 'Shift\tStart\tEnd\tDuration\tPlayers\tGF\tGA\tPM\tGoals\tAssists');
+    assert.match(lines[15], /^1\t\d{2}:\d{2}:\d{2} [AP]M\t\t\t#19 Maudu, #26 Margot, #27 Auden, #33 Cyrus\t1\t2\t-1\t#19 Maudu \(\d{2}:\d{2}:\d{2} [AP]M\)\t#26 Margot \(\d{2}:\d{2}:\d{2} [AP]M\)$/);
+    assert.match(lines[16], /^2\t\t\t\t#35 Chapel, #38 Nicolas, #41 August, #44 Theodore\t2\t0\t\+2\t#35 Chapel \(\d{2}:\d{2}:\d{2} [AP]M, \d{2}:\d{2}:\d{2} [AP]M\)\t$/);
   });
 
   it('formatStatsExport("markdown") outputs Markdown summary, player table, and shift table', () => {
@@ -504,7 +504,7 @@ describe('Suite 5: Formatting & Export Logic', () => {
     assert.equal(lines[15], '#### Shift Summary');
     assert.equal(lines[16], '| Shift | Start | End | Duration | Players | GF | GA | PM | Goals | Assists |');
     assert.equal(lines[17], '| :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :--- | :--- |');
-    assert.equal(lines[18], '| 1 | 04:46:21 PM | — | — | #19 Maudu, #26 Margot, #27 Auden, #33 Cyrus | 1 | 0 | +1 | #26 Margot | #19 Maudu |');
-    assert.equal(lines[19], '| 2 | 04:46:21 PM | — | — | #35 Chapel, #38 Nicolas, #41 August, #44 Theodore | 0 | 1 | -1 | — | — |');
+    assert.match(lines[18], /^\| 1 \| \d{2}:\d{2}:\d{2} [AP]M \| — \| — \| #19 Maudu, #26 Margot, #27 Auden, #33 Cyrus \| 1 \| 0 \| \+1 \| #26 Margot \(\d{2}:\d{2}:\d{2} [AP]M\) \| #19 Maudu \(\d{2}:\d{2}:\d{2} [AP]M\) \|$/);
+    assert.equal(lines[19], '| 2 | — | — | — | #35 Chapel, #38 Nicolas, #41 August, #44 Theodore | 0 | 1 | -1 | — | — |');
   });
 });
