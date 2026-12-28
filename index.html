@@ -15,10 +15,10 @@
   <!-- Scoreboard & Game Settings -->
   <div class="card">
     <div class="scoreboard">
-      <div class="score-box">
+      <div class="score-box score-box-clickable" onclick="openUsScoreModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUsScoreModal();}">
         <div class="score-label">BYH Mite Gold</div>
         <div class="score-value" id="usScore">0</div>
-        <div class="score-hint">Tap player on ice</div>
+        <div class="score-hint">Tap to update score</div>
       </div>
       <div class="score-divider">-</div>
       <div class="score-box">
@@ -139,6 +139,42 @@
       <div class="modal-actions">
         <button type="button" class="btn-modal-remove" onclick="modalRosterRemovePlayer()">🗑️ Remove from Roster</button>
         <button type="button" class="btn-modal-close" onclick="closeRosterModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home Scoreboard Modal -->
+  <div id="usScoreModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="usScoreModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="usScoreModalTitle">BYH Mite Gold Score</h3>
+      </div>
+      <div class="us-score-modal-actions">
+        <button type="button" id="usScoreAddBtn" class="btn-score-add" onclick="usScoreModalIncrement()">+1 Goal</button>
+        <button type="button" id="usScoreSubBtn" class="btn-score-sub" onclick="usScoreModalDecrement()">−1</button>
+      </div>
+      <button type="button" class="btn-modal-close" onclick="closeUsScoreModal()">Close</button>
+    </div>
+  </div>
+
+  <!-- Stacked Goal Attribution Modal -->
+  <div id="usGoalAttrModal" class="modal-overlay modal-stacked hidden" role="dialog" aria-modal="true" aria-labelledby="usGoalAttrModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="usGoalAttrModalTitle">Attribute Goal</h3>
+      </div>
+      <div class="us-attr-section">
+        <div class="us-attr-label">Goal Scorer (optional)</div>
+        <div id="usScorerChips" class="chip-grid"></div>
+        <button type="button" id="usOtherScorerBtn" class="btn-other-scorer" onclick="toggleShowAllScorers()">Other player...</button>
+      </div>
+      <div class="us-attr-section">
+        <div class="us-attr-label">Assists (optional)</div>
+        <div id="usAssistChips" class="chip-grid"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-close" onclick="closeUsGoalAttrModal()">Cancel</button>
+        <button type="button" id="usScoreConfirmBtn" class="btn-score-add" onclick="confirmUsGoal()">Save Goal</button>
       </div>
     </div>
   </div>

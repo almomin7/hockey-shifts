@@ -127,6 +127,11 @@ let shiftTimesByShift = new Map();
 let skatersCount = 4;
 let activeModalPlayer = null;
 let activeRosterIndex = null;
+let usScoreModalOpen = false;
+let usGoalAttrModalOpen = false;
+let selectedUsScorer = null;
+let selectedUsAssists = new Set();
+let showAllUsScorers = false;
 
 function initFromStorage() {
   const rawRoster = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyRoster') : null;
@@ -711,6 +716,126 @@ if (typeof document !== 'undefined') {
   render();
 }
 
+function openUsScoreModal() {
+  usScoreModalOpen = true;
+  renderUsScoreModal();
+}
+
+function closeUsScoreModal() {
+  usScoreModalOpen = false;
+  closeUsGoalAttrModal();
+  renderUsScoreModal();
+}
+
+function usScoreModalIncrement() {
+  usGoalAttrModalOpen = true;
+  selectedUsScorer = null;
+  selectedUsAssists = new Set();
+  showAllUsScorers = false;
+  renderUsGoalAttrModal();
+}
+
+function closeUsGoalAttrModal() {
+  usGoalAttrModalOpen = false;
+  selectedUsScorer = null;
+  selectedUsAssists = new Set();
+  showAllUsScorers = false;
+  renderUsGoalAttrModal();
+}
+
+function usScoreModalDecrement() {
+  scoreBoard.addUsGoal(-1);
+  save();
+  render();
+  closeUsScoreModal();
+}
+
+function selectUsScorer(player) {
+  selectedUsScorer = selectedUsScorer === player ? null : player;
+  if (selectedUsScorer) selectedUsAssists.delete(selectedUsScorer);
+  renderUsGoalAttrModal();
+}
+
+function toggleUsAssist(player) {
+  if (player === selectedUsScorer) return;
+  if (selectedUsAssists.has(player)) {
+    selectedUsAssists.delete(player);
+  } else {
+    selectedUsAssists.add(player);
+  }
+  renderUsGoalAttrModal();
+}
+
+function toggleShowAllScorers() {
+  showAllUsScorers = !showAllUsScorers;
+  renderUsGoalAttrModal();
+}
+
+function confirmUsGoal() {
+  if (selectedUsScorer) {
+    scoreSheet.recordGoal(shiftNumber, selectedUsScorer, currentLine);
+  }
+  scoreBoard.addUsGoal(1);
+  selectedUsAssists.forEach(p => {
+    scoreSheet.recordAssist(shiftNumber, p);
+  });
+  save();
+  render();
+  closeUsScoreModal();
+}
+
+function renderUsScoreModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('usScoreModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !usScoreModalOpen);
+  if (!usScoreModalOpen) return;
+
+  const subBtn = document.getElementById('usScoreSubBtn');
+  if (subBtn) subBtn.disabled = scoreBoard.usGoals <= 0;
+}
+
+function renderUsGoalAttrModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('usGoalAttrModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !usGoalAttrModalOpen);
+  if (!usGoalAttrModalOpen) return;
+
+  const scorerContainer = document.getElementById('usScorerChips');
+  const assistContainer = document.getElementById('usAssistChips');
+  const otherBtn = document.getElementById('usOtherScorerBtn');
+  if (otherBtn) {
+    otherBtn.innerText = showAllUsScorers ? 'Show current shift only' : 'Other player...';
+  }
+
+  if (scorerContainer) {
+    scorerContainer.innerHTML = '';
+    const candidates = showAllUsScorers ? roster : currentLine;
+    candidates.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip' + (selectedUsScorer === p ? ' selected' : '');
+      btn.innerText = p.name;
+      btn.onclick = () => selectUsScorer(p);
+      scorerContainer.appendChild(btn);
+    });
+  }
+
+  if (assistContainer) {
+    assistContainer.innerHTML = '';
+    const assistCandidates = currentLine.filter(p => p !== selectedUsScorer);
+    assistCandidates.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip' + (selectedUsAssists.has(p) ? ' selected' : '');
+      btn.innerText = p.name;
+      btn.onclick = () => toggleUsAssist(p);
+      assistContainer.appendChild(btn);
+    });
+  }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
@@ -721,7 +846,9 @@ if (typeof module !== 'undefined' && module.exports) {
       shiftTimesByShift,
       shiftGoalTimesByShift: scoreSheet.shiftGoalTimesByShift,
       shiftAssistTimesByShift: scoreSheet.shiftAssistTimesByShift,
-      skatersCount, activeModalPlayer, activeRosterIndex
+      skatersCount, activeModalPlayer, activeRosterIndex,
+      usScoreModalOpen, usGoalAttrModalOpen, selectedUsScorer,
+      selectedUsAssists: Array.from(selectedUsAssists), showAllUsScorers
     }),
     scoreBoard, scoreSheet,
     getCurrentShiftGoals,
@@ -760,6 +887,15 @@ if (typeof module !== 'undefined' && module.exports) {
     modalRosterAdjustPlusMinus,
     modalRosterRemovePlayer,
     formatPlusMinus,
-    formatStatsExport
+    formatStatsExport,
+    openUsScoreModal,
+    closeUsScoreModal,
+    closeUsGoalAttrModal,
+    usScoreModalIncrement,
+    usScoreModalDecrement,
+    selectUsScorer,
+    toggleUsAssist,
+    toggleShowAllScorers,
+    confirmUsGoal
   };
 }

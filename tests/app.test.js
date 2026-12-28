@@ -558,3 +558,78 @@ describe('Suite 6: scoreBoard & scoreSheet Abstractions', () => {
     assert.equal(p1.goals, 0);
   });
 });
+
+describe('Suite 7: Home Scoreboard Modal', () => {
+  it('decrements home score, clamps at 0, and closes modal', () => {
+    app.scoreBoard.init('1', '0', 0);
+    app.openUsScoreModal();
+    assert.equal(app.getState().usScoreModalOpen, true);
+
+    app.usScoreModalDecrement();
+    assert.equal(app.scoreBoard.usGoals, 0);
+    assert.equal(app.getState().usScoreModalOpen, false);
+
+    app.openUsScoreModal();
+    app.usScoreModalDecrement();
+    assert.equal(app.scoreBoard.usGoals, 0);
+    assert.equal(app.getState().usScoreModalOpen, false);
+  });
+
+  it('opens stacked attribution modal on +1 and attributes scorer and assists', () => {
+    const state = app.getState();
+    const scorer = state.currentLine[0];
+    const assister = state.currentLine[1];
+
+    app.openUsScoreModal();
+    app.usScoreModalIncrement();
+    assert.equal(app.getState().usGoalAttrModalOpen, true);
+
+    app.selectUsScorer(scorer);
+    app.toggleUsAssist(assister);
+    app.confirmUsGoal();
+
+    assert.equal(app.scoreBoard.usGoals, 1);
+    assert.equal(scorer.goals, 1);
+    assert.equal(assister.assists, 1);
+    assert.equal(app.getState().usGoalAttrModalOpen, false);
+    assert.equal(app.getState().usScoreModalOpen, false);
+  });
+
+  it('allows saving an unattributed goal without a scorer', () => {
+    app.openUsScoreModal();
+    app.usScoreModalIncrement();
+    app.confirmUsGoal();
+
+    assert.equal(app.scoreBoard.usGoals, 1);
+    assert.equal(app.getState().roster.every(p => p.goals === 0), true);
+  });
+
+  it('resets selected scorer and assists when cancelling attribution modal', () => {
+    const state = app.getState();
+    app.openUsScoreModal();
+    app.usScoreModalIncrement();
+    app.selectUsScorer(state.currentLine[0]);
+    app.toggleUsAssist(state.currentLine[1]);
+
+    app.closeUsGoalAttrModal();
+    assert.equal(app.getState().usGoalAttrModalOpen, false);
+    assert.equal(app.getState().selectedUsScorer, null);
+    assert.deepEqual(app.getState().selectedUsAssists, []);
+  });
+
+  it('allows selecting a non-current-line player as goal scorer', () => {
+    const state = app.getState();
+    const subPlayer = state.roster[6];
+
+    app.openUsScoreModal();
+    app.usScoreModalIncrement();
+    app.toggleShowAllScorers();
+    assert.equal(app.getState().showAllUsScorers, true);
+
+    app.selectUsScorer(subPlayer);
+    app.confirmUsGoal();
+
+    assert.equal(app.scoreBoard.usGoals, 1);
+    assert.equal(subPlayer.goals, 1);
+  });
+});
