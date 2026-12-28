@@ -129,6 +129,7 @@ let activeModalPlayer = null;
 let activeRosterIndex = null;
 let usScoreModalOpen = false;
 let usGoalAttrModalOpen = false;
+let oppScoreModalOpen = false;
 let selectedUsScorer = null;
 let selectedUsAssists = new Set();
 let showAllUsScorers = false;
@@ -883,6 +884,37 @@ function renderUsGoalAttrModal() {
   }
 }
 
+function openOppScoreModal() {
+  oppScoreModalOpen = true;
+  renderOppScoreModal();
+}
+
+function closeOppScoreModal() {
+  oppScoreModalOpen = false;
+  renderOppScoreModal();
+}
+
+function oppScoreModalIncrement() {
+  changeOppScore(1);
+  closeOppScoreModal();
+}
+
+function oppScoreModalDecrement() {
+  changeOppScore(-1);
+  closeOppScoreModal();
+}
+
+function renderOppScoreModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('oppScoreModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !oppScoreModalOpen);
+  if (!oppScoreModalOpen) return;
+
+  const subBtn = document.getElementById('oppScoreSubBtn');
+  if (subBtn) subBtn.disabled = scoreBoard.oppGoals <= 0;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
@@ -894,7 +926,7 @@ if (typeof module !== 'undefined' && module.exports) {
       shiftGoalTimesByShift: scoreSheet.shiftGoalTimesByShift,
       shiftAssistTimesByShift: scoreSheet.shiftAssistTimesByShift,
       skatersCount, activeModalPlayer, activeRosterIndex,
-      usScoreModalOpen, usGoalAttrModalOpen, selectedUsScorer,
+      usScoreModalOpen, usGoalAttrModalOpen, oppScoreModalOpen, selectedUsScorer,
       selectedUsAssists: Array.from(selectedUsAssists), showAllUsScorers, showAllUsAssists
     }),
     scoreBoard, scoreSheet,
@@ -940,6 +972,10 @@ if (typeof module !== 'undefined' && module.exports) {
     openUsScoreModal,
     closeUsScoreModal,
     closeUsGoalAttrModal,
+    openOppScoreModal,
+    closeOppScoreModal,
+    oppScoreModalIncrement,
+    oppScoreModalDecrement,
     usScoreModalIncrement,
     usScoreModalDecrement,
     selectUsScorer,

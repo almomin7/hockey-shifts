@@ -679,4 +679,23 @@ describe('Suite 7: Home Scoreboard Modal', () => {
     assert.equal(app.scoreBoard.usGoals, 1);
     assert.equal(subAssister.assists, 1);
   });
+
+  it('opponent scoreboard modal increments, decrements (clamped at 0), and closes', () => {
+    app.openOppScoreModal();
+    assert.equal(app.getState().oppScoreModalOpen, true);
+
+    app.oppScoreModalIncrement();
+    assert.equal(app.scoreBoard.oppGoals, 1);
+    assert.equal(app.getState().oppScoreModalOpen, false);
+
+    app.openOppScoreModal();
+    app.oppScoreModalDecrement();
+    assert.equal(app.scoreBoard.oppGoals, 0);
+    assert.equal(app.getState().oppScoreModalOpen, false);
+
+    app.openOppScoreModal();
+    app.oppScoreModalDecrement();
+    assert.equal(app.scoreBoard.oppGoals, 0);
+    assert.equal(app.getState().oppScoreModalOpen, false);
+  });
 });

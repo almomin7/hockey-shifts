@@ -21,13 +21,10 @@
         <div class="score-hint">Tap to update score</div>
       </div>
       <div class="score-divider">-</div>
-      <div class="score-box">
+      <div class="score-box score-box-clickable" onclick="openOppScoreModal()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOppScoreModal();}">
         <div class="score-label">Opponent</div>
         <div class="score-value" id="oppScore">0</div>
-        <div class="opp-controls">
-          <button class="btn-opp-sub" onclick="changeOppScore(-1)">-1</button>
-          <button class="btn-opp-add" onclick="changeOppScore(1)">+1 Goal</button>
-        </div>
+        <div class="score-hint">Tap to update score</div>
       </div>
     </div>
     <div class="scoreboard-footer">
@@ -178,6 +175,20 @@
         <button type="button" class="btn-modal-close" onclick="closeUsGoalAttrModal()">Cancel</button>
         <button type="button" id="usScoreConfirmBtn" class="btn-score-add" onclick="confirmUsGoal()">Save Goal</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Opponent Scoreboard Modal -->
+  <div id="oppScoreModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="oppScoreModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="oppScoreModalTitle">Opponent Score</h3>
+      </div>
+      <div class="us-score-modal-actions">
+        <button type="button" id="oppScoreAddBtn" class="btn-score-add" onclick="oppScoreModalIncrement()">+1 Goal</button>
+        <button type="button" id="oppScoreSubBtn" class="btn-score-sub" onclick="oppScoreModalDecrement()">−1</button>
+      </div>
+      <button type="button" class="btn-modal-close" onclick="closeOppScoreModal()">Close</button>
     </div>
   </div>
 
