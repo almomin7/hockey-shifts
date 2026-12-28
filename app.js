@@ -676,9 +676,10 @@ function render() {
 
   const rosterContainer = document.getElementById('rosterList');
   rosterContainer.innerHTML = '';
+  const onIceSet = new Set(currentLine);
   roster.forEach((player, i) => {
     const row = document.createElement('div');
-    row.className = 'roster-item';
+    row.className = 'roster-item' + (onIceSet.has(player) ? ' roster-on-ice' : '');
     row.title = 'Tap to edit player';
     row.onclick = () => openRosterModal(i);
 

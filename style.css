@@ -169,3 +169,11 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .modal-stacked {
   z-index: 1100;
 }
+.roster-item.roster-on-ice {
+  background: #eff6ff;
+  border-left: 3px solid #2563eb;
+  padding-left: 9px;
+}
+.roster-item.roster-on-ice:hover {
+  background: #dbeafe;
+}
