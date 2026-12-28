@@ -132,6 +132,7 @@ let usGoalAttrModalOpen = false;
 let selectedUsScorer = null;
 let selectedUsAssists = new Set();
 let showAllUsScorers = false;
+let showAllUsAssists = false;
 
 function initFromStorage() {
   const rawRoster = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyRoster') : null;
@@ -732,6 +733,7 @@ function usScoreModalIncrement() {
   selectedUsScorer = null;
   selectedUsAssists = new Set();
   showAllUsScorers = false;
+  showAllUsAssists = false;
   renderUsGoalAttrModal();
 }
 
@@ -740,6 +742,7 @@ function closeUsGoalAttrModal() {
   selectedUsScorer = null;
   selectedUsAssists = new Set();
   showAllUsScorers = false;
+  showAllUsAssists = false;
   renderUsGoalAttrModal();
 }
 
@@ -768,6 +771,11 @@ function toggleUsAssist(player) {
 
 function toggleShowAllScorers() {
   showAllUsScorers = !showAllUsScorers;
+  renderUsGoalAttrModal();
+}
+
+function toggleShowAllAssists() {
+  showAllUsAssists = !showAllUsAssists;
   renderUsGoalAttrModal();
 }
 
@@ -808,6 +816,10 @@ function renderUsGoalAttrModal() {
   if (otherBtn) {
     otherBtn.innerText = showAllUsScorers ? 'Show current shift only' : 'Other player...';
   }
+  const otherAssistBtn = document.getElementById('usOtherAssistBtn');
+  if (otherAssistBtn) {
+    otherAssistBtn.innerText = showAllUsAssists ? 'Show current shift only' : 'Other player...';
+  }
 
   if (scorerContainer) {
     scorerContainer.innerHTML = '';
@@ -824,7 +836,7 @@ function renderUsGoalAttrModal() {
 
   if (assistContainer) {
     assistContainer.innerHTML = '';
-    const assistCandidates = currentLine.filter(p => p !== selectedUsScorer);
+    const assistCandidates = (showAllUsAssists ? roster : currentLine).filter(p => p !== selectedUsScorer);
     assistCandidates.forEach(p => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -848,7 +860,7 @@ if (typeof module !== 'undefined' && module.exports) {
       shiftAssistTimesByShift: scoreSheet.shiftAssistTimesByShift,
       skatersCount, activeModalPlayer, activeRosterIndex,
       usScoreModalOpen, usGoalAttrModalOpen, selectedUsScorer,
-      selectedUsAssists: Array.from(selectedUsAssists), showAllUsScorers
+      selectedUsAssists: Array.from(selectedUsAssists), showAllUsScorers, showAllUsAssists
     }),
     scoreBoard, scoreSheet,
     getCurrentShiftGoals,
@@ -896,6 +908,7 @@ if (typeof module !== 'undefined' && module.exports) {
     selectUsScorer,
     toggleUsAssist,
     toggleShowAllScorers,
+    toggleShowAllAssists,
     confirmUsGoal
   };
 }

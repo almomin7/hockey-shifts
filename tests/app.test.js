@@ -632,4 +632,20 @@ describe('Suite 7: Home Scoreboard Modal', () => {
     assert.equal(app.scoreBoard.usGoals, 1);
     assert.equal(subPlayer.goals, 1);
   });
+
+  it('allows selecting a non-current-line player for an assist', () => {
+    const state = app.getState();
+    const subAssister = state.roster[7];
+
+    app.openUsScoreModal();
+    app.usScoreModalIncrement();
+    app.toggleShowAllAssists();
+    assert.equal(app.getState().showAllUsAssists, true);
+
+    app.toggleUsAssist(subAssister);
+    app.confirmUsGoal();
+
+    assert.equal(app.scoreBoard.usGoals, 1);
+    assert.equal(subAssister.assists, 1);
+  });
 });
