@@ -5,3 +5,4 @@
 4. Add Jersey numbers as field on Roster items.
 5. UI enhancement - player Jerseys format for current shift items.
 6. UI enhancement - BYH logos/color themes.
+7. Make the 'other' team scoreboard behave like the 'us' team scoreboard without a roster.
