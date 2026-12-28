@@ -177,3 +177,25 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 .roster-item.roster-on-ice:hover {
   background: #dbeafe;
 }
+.roster-item.roster-benched {
+  opacity: 0.55;
+}
+.roster-benched-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #e2e8f0;
+  color: #475569;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 6px;
+}
+.btn-modal-bench {
+  background: #f59e0b;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -139,8 +139,8 @@ function initFromStorage() {
   const saved = rawRoster ? JSON.parse(rawRoster) : null;
   roster = Array.isArray(saved)
     ? saved.map(p => typeof p === 'string'
-        ? { name: p, goals: 0, assists: 0, plusMinus: 0 }
-        : { name: p.name, goals: p.goals || 0, assists: p.assists || 0, plusMinus: p.plusMinus || 0 })
+      ? { name: p, goals: 0, assists: 0, plusMinus: 0 }
+      : { name: p.name, goals: p.goals || 0, assists: p.assists || 0, plusMinus: p.plusMinus || 0 })
     : DEFAULT_ROSTER.map(name => ({ name, goals: 0, assists: 0, plusMinus: 0 }));
 
   const rawUs = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyUsGoals') : null;
@@ -187,12 +187,17 @@ function save() {
   scoreBoard.save();
 }
 
+function getActiveRoster() {
+  return roster.filter(p => !p.benched);
+}
+
 function getSlice(start, count) {
-  if (roster.length === 0) return [];
+  const active = getActiveRoster();
+  if (active.length === 0) return [];
   const result = [];
-  const limit = Math.min(count, roster.length);
+  const limit = Math.min(count, active.length);
   for (let i = 0; i < limit; i++) {
-    result.push(roster[(start + i) % roster.length]);
+    result.push(active[(start + i) % active.length]);
   }
   return result;
 }
@@ -357,10 +362,11 @@ function randomizeRoster() {
 }
 
 function nextShift() {
-  if (roster.length === 0) return;
+  const active = getActiveRoster();
+  if (active.length === 0) return;
   recordHistory();
   const count = getSkatersCount();
-  pointer = (pointer + count) % roster.length;
+  pointer = (pointer + count) % active.length;
   shiftNumber++;
   activeModalPlayer = null;
   syncCurrentLine();
@@ -549,6 +555,22 @@ function closeRosterModal() {
   render();
 }
 
+function toggleBenchPlayer(index) {
+  if (index < 0 || index >= roster.length) return;
+  roster[index].benched = !roster[index].benched;
+  const active = getActiveRoster();
+  if (pointer >= active.length) pointer = 0;
+  syncCurrentLine();
+  save();
+  render();
+  renderRosterModal();
+}
+
+function modalRosterToggleBench() {
+  if (activeRosterIndex === null) return;
+  toggleBenchPlayer(activeRosterIndex);
+}
+
 function modalRosterAdjustGoal(delta) {
   if (activeRosterIndex === null) return;
   adjustPlayerGoal(activeRosterIndex, delta);
@@ -597,6 +619,10 @@ function renderRosterModal(syncNameInput = false) {
   document.getElementById('rosterAssistCount').innerText = player.assists;
   document.getElementById('rosterAssistMinus').disabled = player.assists === 0;
   document.getElementById('rosterPmCount').innerText = formatPlusMinus(player.plusMinus);
+  const benchBtn = document.getElementById('rosterBenchBtn');
+  if (benchBtn) {
+    benchBtn.innerText = player.benched ? '🏒 Unbench Player' : '🪑 Bench Player';
+  }
   modal.classList.remove('hidden');
 }
 
@@ -679,13 +705,21 @@ function render() {
   const onIceSet = new Set(currentLine);
   roster.forEach((player, i) => {
     const row = document.createElement('div');
-    row.className = 'roster-item' + (onIceSet.has(player) ? ' roster-on-ice' : '');
+    row.className = 'roster-item'
+      + (onIceSet.has(player) ? ' roster-on-ice' : '')
+      + (player.benched ? ' roster-benched' : '');
     row.title = 'Tap to edit player';
     row.onclick = () => openRosterModal(i);
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'player-name';
     nameSpan.innerText = player.name;
+    if (player.benched) {
+      const benchBadge = document.createElement('span');
+      benchBadge.className = 'roster-benched-badge';
+      benchBadge.innerText = 'Benched';
+      nameSpan.appendChild(benchBadge);
+    }
     row.appendChild(nameSpan);
 
     const rightDiv = document.createElement('div');
@@ -899,6 +933,8 @@ if (typeof module !== 'undefined' && module.exports) {
     modalRosterAdjustAssist,
     modalRosterAdjustPlusMinus,
     modalRosterRemovePlayer,
+    toggleBenchPlayer,
+    modalRosterToggleBench,
     formatPlusMinus,
     formatStatsExport,
     openUsScoreModal,

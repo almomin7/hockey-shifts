@@ -463,6 +463,37 @@ describe('Suite 4: Roster Management', () => {
     app.removePlayer(0);
     assert.equal(app.formatStatsExport('sheets').split('\n')[1], 'Mite Gold\t1\tOpponent\t0');
   });
+
+  it('toggleBenchPlayer excludes benched player across multiple shifts and restores to original place', () => {
+    const benchedPlayer = app.getState().roster[0];
+    app.toggleBenchPlayer(0);
+
+    assert.equal(benchedPlayer.benched, true);
+    assert.equal(app.getState().roster.length, 9);
+    assert.equal(app.getState().currentLine.length, 4);
+    assert.equal(app.getState().currentLine.includes(benchedPlayer), false);
+
+    // Advance through several shifts (wrapping around the active roster)
+    for (let i = 0; i < 5; i++) {
+      app.nextShift();
+      assert.equal(app.getState().currentLine.length, 4);
+      assert.equal(app.getState().currentLine.includes(benchedPlayer), false);
+    }
+
+    // Restore player and verify they remain at their original roster index (0)
+    app.toggleBenchPlayer(0);
+    assert.equal(benchedPlayer.benched, false);
+    assert.equal(app.getState().roster[0], benchedPlayer);
+    assert.equal(app.getState().currentLine.length, 4);
+
+    // Advance until pointer wraps back to 0 and verify they re-enter currentLine
+    while (app.getState().pointer !== 0) {
+      app.nextShift();
+      assert.equal(app.getState().currentLine.length, 4);
+    }
+    assert.equal(app.getState().currentLine.length, 4);
+    assert.equal(app.getState().currentLine[0], benchedPlayer);
+  });
 });
 
 describe('Suite 5: Formatting & Export Logic', () => {
