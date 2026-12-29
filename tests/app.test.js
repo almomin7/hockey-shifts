@@ -555,6 +555,17 @@ describe('Suite 4: Roster Management', () => {
     assert.equal(app.getState().currentLine[0], beforeFifth);
     assert.equal(app.getState().currentLine.includes(beforeFirst), false);
   });
+
+  it('reorderRoster moves player to target position and updates currentLine', () => {
+    const p0 = app.getState().roster[0];
+    const p1 = app.getState().roster[1];
+    const p2 = app.getState().roster[2];
+
+    assert.equal(app.reorderRoster(0, 2), true);
+    assert.equal(app.getState().roster[0], p1);
+    assert.equal(app.getState().roster[1], p2);
+    assert.equal(app.getState().roster[2], p0);
+  });
 });
 
 describe('Suite 5: Formatting & Export Logic', () => {

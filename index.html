@@ -59,7 +59,10 @@
   <div class="card">
     <div class="roster-header">
       <h2>Bench Roster (<span id="rosterCount">0</span>)</h2>
-      <button class="btn-shuffle" onclick="randomizeRoster()">🔀 Shuffle</button>
+      <div class="roster-header-actions">
+        <button type="button" id="btnReorderRoster" class="btn-reorder" onclick="toggleRosterReorder()">↕️ Reorder</button>
+        <button class="btn-shuffle" onclick="randomizeRoster()">🔀 Shuffle</button>
+      </div>
     </div>
     <div class="controls">
       <input type="text" id="playerName" placeholder="Name or # (e.g., #14 Leo)" onkeypress="if(event.key==='Enter') addPlayer()">

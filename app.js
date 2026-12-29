@@ -279,6 +279,8 @@ let ssAddShift = null;
 let ssAddScorer = null;
 let ssAddAssists = new Set();
 let swapModalSourceIndex = null;
+let rosterReorderMode = false;
+let dragSourceRosterIndex = null;
 let selectedUsScorer = null;
 let selectedUsAssists = new Set();
 let showAllUsScorers = false;
@@ -874,6 +876,24 @@ function renderSwapModal() {
   });
 }
 
+function toggleRosterReorder() {
+  rosterReorderMode = !rosterReorderMode;
+  dragSourceRosterIndex = null;
+  render();
+}
+
+function reorderRoster(fromIndex, toIndex) {
+  if (fromIndex === null || toIndex === null) return false;
+  if (fromIndex < 0 || fromIndex >= roster.length || toIndex < 0 || toIndex >= roster.length) return false;
+  if (fromIndex === toIndex) return false;
+  const [moved] = roster.splice(fromIndex, 1);
+  roster.splice(toIndex, 0, moved);
+  syncCurrentLine();
+  save();
+  render();
+  return true;
+}
+
 function render() {
   if (typeof document === 'undefined') return;
   const count = getSkatersCount();
@@ -918,17 +938,49 @@ function render() {
 
   const rosterContainer = document.getElementById('rosterList');
   rosterContainer.innerHTML = '';
+  const reorderBtn = document.getElementById('btnReorderRoster');
+  if (reorderBtn) {
+    reorderBtn.innerText = rosterReorderMode ? '✅ Done' : '↕️ Reorder';
+    reorderBtn.classList.toggle('active', rosterReorderMode);
+  }
   const onIceSet = new Set(currentLine);
   roster.forEach((player, i) => {
     const row = document.createElement('div');
     row.className = 'roster-item'
       + ((onIceSet.has(player) || player.isGoalie) ? ' roster-on-ice' : '')
-      + (player.benched ? ' roster-benched' : '');
-    row.title = 'Tap to edit player';
-    row.onclick = () => openRosterModal(i);
+      + (player.benched ? ' roster-benched' : '')
+      + (rosterReorderMode ? ' roster-reordering' : '');
+    if (rosterReorderMode) {
+      row.draggable = true;
+      row.title = 'Drag to reorder';
+      row.ondragstart = () => { dragSourceRosterIndex = i; };
+      row.ondragover = (e) => {
+        e.preventDefault();
+        row.classList.add('drag-over');
+      };
+      row.ondragleave = () => { row.classList.remove('drag-over'); };
+      row.ondrop = (e) => {
+        e.preventDefault();
+        row.classList.remove('drag-over');
+        if (dragSourceRosterIndex !== null && dragSourceRosterIndex !== i) {
+          reorderRoster(dragSourceRosterIndex, i);
+        }
+        dragSourceRosterIndex = null;
+      };
+      row.ondragend = () => { dragSourceRosterIndex = null; };
+    } else {
+      row.title = 'Tap to edit player';
+      row.onclick = () => openRosterModal(i);
+    }
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'player-name';
+    if (rosterReorderMode) {
+      const handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.innerText = '⋮⋮';
+      nameSpan.appendChild(handle);
+    }
     if (player.isGoalie) {
       const goalieBadge = document.createElement('span');
       goalieBadge.className = 'roster-goalie-badge';
@@ -1611,6 +1663,8 @@ if (typeof module !== 'undefined' && module.exports) {
     openSwapModal,
     closeSwapModal,
     confirmSwapPlayer,
+    toggleRosterReorder,
+    reorderRoster,
     formatPlusMinus,
     formatStatsExport,
     openUsScoreModal,

@@ -308,3 +308,35 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
   font-weight: 600;
   cursor: pointer;
 }
+.roster-header-actions {
+  display: flex;
+  gap: 6px;
+}
+.btn-reorder {
+  background: #e2e8f0;
+  color: #1e293b;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-reorder.active {
+  background: #0f294a;
+  color: #fff;
+}
+.roster-item.roster-reordering {
+  cursor: grab;
+  border: 1px dashed #94a3b8;
+}
+.roster-item.drag-over {
+  border-top: 3px solid #2563eb;
+  background: #eff6ff;
+}
+.drag-handle {
+  color: #64748b;
+  margin-right: 6px;
+  font-weight: 700;
+  user-select: none;
+}
