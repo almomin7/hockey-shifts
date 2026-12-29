@@ -67,6 +67,10 @@
     </div>
     <div id="rosterList"></div>
 
+    <div class="scoresheet-action">
+      <button type="button" id="btnViewScoreSheet" class="btn-scoresheet" onclick="openScoreSheetModal()">📋 View Scoresheet</button>
+    </div>
+
     <div class="export-actions">
       <button id="btnExportSheets" class="btn-export btn-sheets" onclick="exportStats('sheets', this)">📊 Copy for Sheets</button>
       <button id="btnExportMd" class="btn-export btn-md" onclick="exportStats('markdown', this)">📝 Copy Markdown</button>
@@ -189,6 +193,17 @@
         <button type="button" id="oppScoreSubBtn" class="btn-score-sub" onclick="oppScoreModalDecrement()">−1</button>
       </div>
       <button type="button" class="btn-modal-close" onclick="closeOppScoreModal()">Close</button>
+    </div>
+  </div>
+
+  <!-- Scoresheet View Modal -->
+  <div id="scoreSheetModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scoreSheetModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="scoreSheetModalTitle">Scoresheet</h3>
+      </div>
+      <div id="scoreSheetList" class="scoresheet-list"></div>
+      <button type="button" class="btn-modal-close" onclick="closeScoreSheetModal()">Close</button>
     </div>
   </div>
 

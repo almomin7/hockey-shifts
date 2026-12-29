@@ -45,12 +45,16 @@ const scoreSheet = {
   shiftGaByShift: new Map(),
   shiftGoalTimesByShift: new Map(),
   shiftAssistTimesByShift: new Map(),
+  shiftGaTimesByShift: new Map(),
+  shiftUnattributedGoalTimesByShift: new Map(),
   clear() {
     this.shiftGoalsByShift.clear();
     this.shiftAssistsByShift.clear();
     this.shiftGaByShift.clear();
     this.shiftGoalTimesByShift.clear();
     this.shiftAssistTimesByShift.clear();
+    this.shiftGaTimesByShift.clear();
+    this.shiftUnattributedGoalTimesByShift.clear();
   },
   getShiftMap(map, shiftNum) {
     if (!map.has(shiftNum)) map.set(shiftNum, new Map());
@@ -64,6 +68,13 @@ const scoreSheet = {
     if (!gTimes.has(player)) gTimes.set(player, []);
     gTimes.get(player).push(timestamp);
     line.forEach(p => { p.plusMinus++; });
+  },
+  recordUnattributedGoal(shiftNum, line, timestamp = Date.now()) {
+    if (!this.shiftUnattributedGoalTimesByShift.has(shiftNum)) {
+      this.shiftUnattributedGoalTimesByShift.set(shiftNum, []);
+    }
+    this.shiftUnattributedGoalTimesByShift.get(shiftNum).push(timestamp);
+    if (Array.isArray(line)) line.forEach(p => { p.plusMinus++; });
   },
   removeGoal(shiftNum, player, line) {
     const sGoals = this.getShiftMap(this.shiftGoalsByShift, shiftNum);
@@ -94,9 +105,16 @@ const scoreSheet = {
     if (aTimes && aTimes.length > 0) aTimes.pop();
     return true;
   },
-  recordOppGoal(shiftNum, delta, line) {
+  recordOppGoal(shiftNum, delta, line, timestamp = Date.now()) {
     const prevGa = this.shiftGaByShift.get(shiftNum) || 0;
     this.shiftGaByShift.set(shiftNum, Math.max(0, prevGa + delta));
+    if (!this.shiftGaTimesByShift.has(shiftNum)) this.shiftGaTimesByShift.set(shiftNum, []);
+    const gaTimes = this.shiftGaTimesByShift.get(shiftNum);
+    if (delta > 0) {
+      for (let i = 0; i < delta; i++) gaTimes.push(timestamp);
+    } else if (delta < 0) {
+      for (let i = 0; i < -delta && gaTimes.length > 0; i++) gaTimes.pop();
+    }
     line.forEach(p => { p.plusMinus -= delta; });
   },
   getShiftSummary(shiftNum) {
@@ -114,6 +132,118 @@ const scoreSheet = {
       goals: formatStatList(goalsMap, goalTimesMap),
       assists: formatStatList(assistsMap, assistTimesMap)
     };
+  },
+  getEntries(lineByShift = shiftLineByShift) {
+    const entries = [];
+    this.shiftGoalTimesByShift.forEach((goalTimesMap, shiftNum) => {
+      const assistsMap = this.shiftAssistsByShift.get(shiftNum);
+      const shiftAssists = [];
+      if (assistsMap) {
+        assistsMap.forEach((count, player) => {
+          for (let i = 0; i < count; i++) shiftAssists.push(player.name);
+        });
+      }
+      const onIce = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      goalTimesMap.forEach((times, player) => {
+        times.forEach(time => {
+          entries.push({
+            type: 'goal',
+            shiftNumber: shiftNum,
+            time,
+            scorer: player.name,
+            assists: shiftAssists.slice(),
+            onIce
+          });
+        });
+      });
+    });
+    this.shiftGaTimesByShift.forEach((times, shiftNum) => {
+      const onIce = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      times.forEach(time => {
+        entries.push({
+          type: 'opp_goal',
+          shiftNumber: shiftNum,
+          time,
+          onIce
+        });
+      });
+    });
+    this.shiftUnattributedGoalTimesByShift.forEach((times, shiftNum) => {
+      const onIce = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      times.forEach(time => {
+        entries.push({
+          type: 'goal',
+          shiftNumber: shiftNum,
+          time,
+          scorer: 'Unattributed',
+          assists: [],
+          onIce
+        });
+      });
+    });
+    entries.sort((a, b) => a.time - b.time);
+    return entries;
+  },
+  save(rosterList) {
+    if (typeof localStorage === 'undefined') return;
+    const serializePlayerMap = (shiftMap) => {
+      const out = [];
+      shiftMap.forEach((innerMap, shiftNum) => {
+        const inner = [];
+        innerMap.forEach((val, player) => {
+          const idx = rosterList.indexOf(player);
+          const key = idx >= 0 ? idx : player.name;
+          inner.push([key, val]);
+        });
+        out.push([shiftNum, inner]);
+      });
+      return out;
+    };
+    const data = {
+      shiftGoalsByShift: serializePlayerMap(this.shiftGoalsByShift),
+      shiftAssistsByShift: serializePlayerMap(this.shiftAssistsByShift),
+      shiftGoalTimesByShift: serializePlayerMap(this.shiftGoalTimesByShift),
+      shiftAssistTimesByShift: serializePlayerMap(this.shiftAssistTimesByShift),
+      shiftGaByShift: Array.from(this.shiftGaByShift.entries()),
+      shiftGaTimesByShift: Array.from(this.shiftGaTimesByShift.entries()),
+      shiftUnattributedGoalTimesByShift: Array.from(this.shiftUnattributedGoalTimesByShift.entries())
+    };
+    localStorage.setItem('hockeyScoreSheet', JSON.stringify(data));
+  },
+  load(raw, rosterList) {
+    this.clear();
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      const nameMap = new Map(rosterList.map(p => [p.name, p]));
+      const deserializePlayerMap = (arr, targetMap) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(([shiftNum, inner]) => {
+          if (!Array.isArray(inner)) return;
+          const m = new Map();
+          inner.forEach(([key, val]) => {
+            const player = typeof key === 'number' ? rosterList[key] : nameMap.get(key);
+            if (player) m.set(player, val);
+          });
+          targetMap.set(shiftNum, m);
+        });
+      };
+      deserializePlayerMap(data.shiftGoalsByShift, this.shiftGoalsByShift);
+      deserializePlayerMap(data.shiftAssistsByShift, this.shiftAssistsByShift);
+      deserializePlayerMap(data.shiftGoalTimesByShift, this.shiftGoalTimesByShift);
+      deserializePlayerMap(data.shiftAssistTimesByShift, this.shiftAssistTimesByShift);
+      if (Array.isArray(data.shiftGaByShift)) {
+        data.shiftGaByShift.forEach(([k, v]) => this.shiftGaByShift.set(k, v));
+      }
+      if (Array.isArray(data.shiftGaTimesByShift)) {
+        data.shiftGaTimesByShift.forEach(([k, v]) => this.shiftGaTimesByShift.set(k, v));
+      }
+      if (Array.isArray(data.shiftUnattributedGoalTimesByShift)) {
+        data.shiftUnattributedGoalTimesByShift.forEach(([k, v]) => this.shiftUnattributedGoalTimesByShift.set(k, v));
+      }
+    } catch (e) {
+      this.clear();
+    }
   }
 };
 
@@ -130,6 +260,7 @@ let activeRosterIndex = null;
 let usScoreModalOpen = false;
 let usGoalAttrModalOpen = false;
 let oppScoreModalOpen = false;
+let scoreSheetModalOpen = false;
 let selectedUsScorer = null;
 let selectedUsAssists = new Set();
 let showAllUsScorers = false;
@@ -151,8 +282,27 @@ function initFromStorage() {
   shiftNumber = 1;
   currentLine = [];
   history = [];
-  scoreSheet.clear();
+  const rawScoreSheet = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyScoreSheet') : null;
+  scoreSheet.load(rawScoreSheet, roster);
   shiftLineByShift = new Map();
+  const rawShiftLines = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyShiftLines') : null;
+  if (rawShiftLines) {
+    try {
+      const parsed = JSON.parse(rawShiftLines);
+      if (Array.isArray(parsed)) {
+        const nameMap = new Map(roster.map(p => [p.name, p]));
+        parsed.forEach(([shiftNum, playerRefs]) => {
+          if (!Array.isArray(playerRefs)) return;
+          const line = playerRefs
+            .map(ref => typeof ref === 'number' ? roster[ref] : nameMap.get(ref))
+            .filter(Boolean);
+          shiftLineByShift.set(shiftNum, line);
+        });
+      }
+    } catch (e) {
+      shiftLineByShift = new Map();
+    }
+  }
   shiftTimesByShift = new Map();
   skatersCount = 4;
   activeModalPlayer = null;
@@ -186,6 +336,15 @@ function save() {
   if (typeof localStorage === 'undefined') return;
   localStorage.setItem('hockeyRoster', JSON.stringify(roster));
   scoreBoard.save();
+  scoreSheet.save(roster);
+  const serializedLines = Array.from(shiftLineByShift.entries()).map(([shiftNum, line]) => [
+    shiftNum,
+    line.map(p => {
+      const idx = roster.indexOf(p);
+      return idx >= 0 ? idx : p.name;
+    })
+  ]);
+  localStorage.setItem('hockeyShiftLines', JSON.stringify(serializedLines));
 }
 
 function getActiveRoster() {
@@ -818,6 +977,8 @@ function toggleShowAllAssists() {
 function confirmUsGoal() {
   if (selectedUsScorer) {
     scoreSheet.recordGoal(shiftNumber, selectedUsScorer, currentLine);
+  } else {
+    scoreSheet.recordUnattributedGoal(shiftNumber, currentLine);
   }
   scoreBoard.addUsGoal(1);
   selectedUsAssists.forEach(p => {
@@ -915,6 +1076,78 @@ function renderOppScoreModal() {
   if (subBtn) subBtn.disabled = scoreBoard.oppGoals <= 0;
 }
 
+function openScoreSheetModal() {
+  scoreSheetModalOpen = true;
+  renderScoreSheetModal();
+}
+
+function closeScoreSheetModal() {
+  scoreSheetModalOpen = false;
+  renderScoreSheetModal();
+}
+
+function renderScoreSheetModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('scoreSheetModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !scoreSheetModalOpen);
+  if (!scoreSheetModalOpen) return;
+
+  const list = document.getElementById('scoreSheetList');
+  if (!list) return;
+  list.innerHTML = '';
+
+  const entries = scoreSheet.getEntries();
+  if (entries.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'scoresheet-empty';
+    empty.innerText = 'No scoring events recorded yet.';
+    list.appendChild(empty);
+    return;
+  }
+
+  entries.forEach(entry => {
+    const item = document.createElement('div');
+    item.className = 'scoresheet-item' + (entry.type !== 'opp_goal' ? ' scoresheet-item-us' : '');
+
+    const header = document.createElement('div');
+    header.className = 'scoresheet-item-header';
+    const shiftSpan = document.createElement('span');
+    shiftSpan.innerText = 'Shift #' + entry.shiftNumber;
+    const timeSpan = document.createElement('span');
+    timeSpan.innerText = formatTime(entry.time);
+    header.appendChild(shiftSpan);
+    header.appendChild(timeSpan);
+    item.appendChild(header);
+
+    const scorerDiv = document.createElement('div');
+    scorerDiv.className = 'scoresheet-item-scorer';
+    if (entry.type === 'opp_goal') {
+      scorerDiv.innerText = '🚨 Opponent Goal';
+      item.appendChild(scorerDiv);
+    } else {
+      scorerDiv.innerText = '🚨 Goal: ' + entry.scorer;
+      item.appendChild(scorerDiv);
+
+      if (entry.assists.length > 0) {
+        const assistsDiv = document.createElement('div');
+        assistsDiv.className = 'scoresheet-item-assists';
+        assistsDiv.innerText = '🍎 Assists: ' + entry.assists.join(', ');
+        item.appendChild(assistsDiv);
+      }
+    }
+
+    if (entry.onIce && entry.onIce.length > 0) {
+      const onIceDiv = document.createElement('div');
+      onIceDiv.className = 'scoresheet-item-assists';
+      onIceDiv.innerText = 'On ice: ' + entry.onIce.join(', ');
+      item.appendChild(onIceDiv);
+    }
+
+    list.appendChild(item);
+  });
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     initFromStorage,
@@ -926,7 +1159,7 @@ if (typeof module !== 'undefined' && module.exports) {
       shiftGoalTimesByShift: scoreSheet.shiftGoalTimesByShift,
       shiftAssistTimesByShift: scoreSheet.shiftAssistTimesByShift,
       skatersCount, activeModalPlayer, activeRosterIndex,
-      usScoreModalOpen, usGoalAttrModalOpen, oppScoreModalOpen, selectedUsScorer,
+      usScoreModalOpen, usGoalAttrModalOpen, oppScoreModalOpen, scoreSheetModalOpen, selectedUsScorer,
       selectedUsAssists: Array.from(selectedUsAssists), showAllUsScorers, showAllUsAssists
     }),
     scoreBoard, scoreSheet,
@@ -974,6 +1207,8 @@ if (typeof module !== 'undefined' && module.exports) {
     closeUsGoalAttrModal,
     openOppScoreModal,
     closeOppScoreModal,
+    openScoreSheetModal,
+    closeScoreSheetModal,
     oppScoreModalIncrement,
     oppScoreModalDecrement,
     usScoreModalIncrement,

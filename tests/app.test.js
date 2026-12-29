@@ -588,6 +588,58 @@ describe('Suite 6: scoreBoard & scoreSheet Abstractions', () => {
     assert.equal(app.scoreSheet.removeGoal(1, p1, line), false);
     assert.equal(p1.goals, 0);
   });
+
+  it('scoreSheet.getEntries returns sorted goal entries with scorer, time, and assists', () => {
+    app.scoreSheet.clear();
+    const p1 = { name: '#10 Test', goals: 0, assists: 0, plusMinus: 0 };
+    const p2 = { name: '#20 Mate', goals: 0, assists: 0, plusMinus: 0 };
+    const line = [p1, p2];
+
+    app.scoreSheet.recordGoal(2, p2, line, 2000);
+    app.scoreSheet.recordGoal(1, p1, line, 1000);
+    app.scoreSheet.recordAssist(1, p2, 1000);
+    app.scoreSheet.recordOppGoal(1, 1, line, 1500);
+
+    const entries = app.scoreSheet.getEntries(new Map([[1, line], [2, line]]));
+    assert.equal(entries.length, 3);
+    assert.equal(entries[0].type, 'goal');
+    assert.equal(entries[0].shiftNumber, 1);
+    assert.equal(entries[0].scorer, '#10 Test');
+    assert.equal(entries[0].time, 1000);
+    assert.deepEqual(entries[0].assists, ['#20 Mate']);
+    assert.deepEqual(entries[0].onIce, ['#10 Test', '#20 Mate']);
+    assert.equal(entries[1].type, 'opp_goal');
+    assert.equal(entries[1].shiftNumber, 1);
+    assert.equal(entries[1].time, 1500);
+    assert.deepEqual(entries[1].onIce, ['#10 Test', '#20 Mate']);
+    assert.equal(entries[2].type, 'goal');
+    assert.equal(entries[2].shiftNumber, 2);
+    assert.equal(entries[2].scorer, '#20 Mate');
+    assert.equal(entries[2].time, 2000);
+    assert.deepEqual(entries[2].onIce, ['#10 Test', '#20 Mate']);
+
+    app.openScoreSheetModal();
+    assert.equal(app.getState().scoreSheetModalOpen, true);
+    app.closeScoreSheetModal();
+    assert.equal(app.getState().scoreSheetModalOpen, false);
+  });
+
+  it('scoreSheet persists to and hydrates from localStorage', () => {
+    const state = app.getState();
+    app.scorePlayerGoal(state.currentLine[0]);
+    app.scorePlayerAssist(state.currentLine[1]);
+    app.changeOppScore(1);
+
+    const beforeCount = app.scoreSheet.getEntries().length;
+    assert.equal(beforeCount, 2);
+
+    // Reload from localStorage
+    app.initFromStorage();
+    const entries = app.scoreSheet.getEntries();
+    assert.equal(entries.length, 2);
+    assert.equal(entries.some(e => e.type === 'goal' && e.scorer === state.currentLine[0].name), true);
+    assert.equal(entries.some(e => e.type === 'opp_goal'), true);
+  });
 });
 
 describe('Suite 7: Home Scoreboard Modal', () => {
@@ -633,6 +685,24 @@ describe('Suite 7: Home Scoreboard Modal', () => {
 
     assert.equal(app.scoreBoard.usGoals, 1);
     assert.equal(app.getState().roster.every(p => p.goals === 0), true);
+    const entries = app.scoreSheet.getEntries();
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].scorer, 'Unattributed');
+  });
+
+  it('records goal on scoresheet when going back a shift with prevShift', () => {
+    app.nextShift();
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+    app.prevShift();
+    app.openUsScoreModal();
+    app.usScoreModalIncrement();
+    app.confirmUsGoal();
+
+    assert.equal(app.scoreBoard.usGoals, 2);
+    const entries = app.scoreSheet.getEntries();
+    assert.equal(entries.length, 2);
+    assert.equal(entries.some(e => e.shiftNumber === 1), true);
+    assert.equal(entries.some(e => e.shiftNumber === 2), true);
   });
 
   it('resets selected scorer and assists when cancelling attribution modal', () => {
