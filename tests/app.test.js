@@ -76,8 +76,8 @@ describe('Suite 1: Initialization & localStorage Persistence', () => {
 
     const { roster, oppGoals } = app.getState();
     assert.deepEqual(roster, [
-      { name: '#1 A', goals: 2, assists: 1, plusMinus: -1 },
-      { name: '#2 B', goals: 0, assists: 0, plusMinus: 0 }
+      { name: '#1 A', goals: 2, assists: 1, plusMinus: -1, benched: false, isGoalie: false },
+      { name: '#2 B', goals: 0, assists: 0, plusMinus: 0, benched: false, isGoalie: false }
     ]);
     assert.equal(oppGoals, 3);
   });
@@ -469,6 +469,80 @@ describe('Suite 4: Roster Management', () => {
     }
     assert.equal(app.getState().currentLine.length, 4);
     assert.equal(app.getState().currentLine[0], benchedPlayer);
+  });
+
+  it('toggleGoaliePlayer exempts goalie from shift rotation without removing from roster', () => {
+    const goalie = app.getState().roster[0];
+    app.toggleGoaliePlayer(0);
+
+    assert.equal(goalie.isGoalie, true);
+    assert.equal(app.getState().roster.length, 9);
+    assert.equal(app.getState().currentLine.length, 4);
+    assert.equal(app.getState().currentLine.includes(goalie), false);
+
+    for (let i = 0; i < 5; i++) {
+      app.nextShift();
+      assert.equal(app.getState().currentLine.length, 4);
+      assert.equal(app.getState().currentLine.includes(goalie), false);
+    }
+
+    app.toggleGoaliePlayer(0);
+    assert.equal(goalie.isGoalie, false);
+  });
+
+  it('persists goalie status and shift goalie snapshots across reloads', () => {
+    const firstGoalie = app.getState().roster[0];
+    app.toggleGoaliePlayer(0);
+    app.nextShift(); // Shift #2 with firstGoalie
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+
+    // Reload from localStorage
+    app.initFromStorage();
+    const reloaded = app.getState().roster[0];
+    assert.equal(reloaded.isGoalie, true);
+    assert.equal(reloaded.name, firstGoalie.name);
+
+    const entries = app.scoreSheet.getEntries();
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].onIce[entries[0].onIce.length - 1], '🥅 ' + firstGoalie.name);
+  });
+
+  it('does not alter previous shifts onIce goalie when goalie changes later', () => {
+    const firstGoalie = app.getState().roster[0];
+    const secondGoalie = app.getState().roster[1];
+
+    // Shift #1 with firstGoalie
+    app.toggleGoaliePlayer(0);
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+
+    // Advance to Shift #2 and switch goalie to secondGoalie
+    app.nextShift();
+    app.toggleGoaliePlayer(0);
+    app.toggleGoaliePlayer(1);
+    app.scorePlayerGoal(app.getState().currentLine[0]);
+
+    const entries = app.scoreSheet.getEntries();
+    const shift1Entry = entries.find(e => e.shiftNumber === 1);
+    const shift2Entry = entries.find(e => e.shiftNumber === 2);
+
+    assert.equal(shift1Entry.onIce[shift1Entry.onIce.length - 1], '🥅 ' + firstGoalie.name);
+    assert.equal(shift2Entry.onIce[shift2Entry.onIce.length - 1], '🥅 ' + secondGoalie.name);
+  });
+
+  it('enforces single-goalie invariant by converting previous goalie to active skater', () => {
+    const first = app.getState().roster[0];
+    const second = app.getState().roster[1];
+
+    app.toggleGoaliePlayer(0);
+    assert.equal(first.isGoalie, true);
+    assert.equal(!!second.isGoalie, false);
+
+    // Selecting a new goalie automatically converts the previous goalie to an active skater
+    app.toggleGoaliePlayer(1);
+    assert.equal(first.isGoalie, false);
+    assert.equal(first.benched, false);
+    assert.equal(second.isGoalie, true);
+    assert.equal(app.getState().roster.filter(p => p.isGoalie).length, 1);
   });
 });
 

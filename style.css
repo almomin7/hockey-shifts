@@ -289,3 +289,22 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
   font-size: 0.9rem;
   background: #fff;
 }
+.roster-goalie-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 6px;
+}
+.btn-modal-goalie {
+  background: #1d4ed8;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -137,6 +137,11 @@ const scoreSheet = {
   },
   getEntries(lineByShift = shiftLineByShift) {
     const entries = [];
+    const getOnIce = (shiftNum) => {
+      const skaters = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      const goalies = (shiftGoaliesByShift.get(shiftNum) || []).map(name => '🥅 ' + name);
+      return [...skaters, ...goalies];
+    };
     this.shiftGoalTimesByShift.forEach((goalTimesMap, shiftNum) => {
       const assistsMap = this.shiftAssistsByShift.get(shiftNum);
       const shiftAssists = [];
@@ -145,7 +150,7 @@ const scoreSheet = {
           for (let i = 0; i < count; i++) shiftAssists.push(player.name);
         });
       }
-      const onIce = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      const onIce = getOnIce(shiftNum);
       goalTimesMap.forEach((times, player) => {
         times.forEach(time => {
           entries.push({
@@ -160,7 +165,7 @@ const scoreSheet = {
       });
     });
     this.shiftGaTimesByShift.forEach((times, shiftNum) => {
-      const onIce = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      const onIce = getOnIce(shiftNum);
       times.forEach(time => {
         entries.push({
           type: 'opp_goal',
@@ -171,7 +176,7 @@ const scoreSheet = {
       });
     });
     this.shiftUnattributedGoalTimesByShift.forEach((times, shiftNum) => {
-      const onIce = (lineByShift && lineByShift.get(shiftNum) ? lineByShift.get(shiftNum) : []).map(p => p.name);
+      const onIce = getOnIce(shiftNum);
       times.forEach(time => {
         entries.push({
           type: 'goal',
@@ -255,6 +260,7 @@ let shiftNumber = 1;
 let currentLine = [];
 let history = [];
 let shiftLineByShift = new Map();
+let shiftGoaliesByShift = new Map();
 let shiftTimesByShift = new Map();
 let skatersCount = 4;
 let activeModalPlayer = null;
@@ -283,7 +289,7 @@ function initFromStorage() {
   roster = Array.isArray(saved)
     ? saved.map(p => typeof p === 'string'
       ? { name: p, goals: 0, assists: 0, plusMinus: 0 }
-      : { name: p.name, goals: p.goals || 0, assists: p.assists || 0, plusMinus: p.plusMinus || 0 })
+      : { name: p.name, goals: p.goals || 0, assists: p.assists || 0, plusMinus: p.plusMinus || 0, benched: !!p.benched, isGoalie: !!p.isGoalie })
     : DEFAULT_ROSTER.map(name => ({ name, goals: 0, assists: 0, plusMinus: 0 }));
 
   const rawUs = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyUsGoals') : null;
@@ -314,6 +320,20 @@ function initFromStorage() {
       shiftLineByShift = new Map();
     }
   }
+  shiftGoaliesByShift = new Map();
+  const rawShiftGoalies = typeof localStorage !== 'undefined' ? localStorage.getItem('hockeyShiftGoalies') : null;
+  if (rawShiftGoalies) {
+    try {
+      const parsedG = JSON.parse(rawShiftGoalies);
+      if (Array.isArray(parsedG)) {
+        parsedG.forEach(([shiftNum, names]) => {
+          if (Array.isArray(names)) shiftGoaliesByShift.set(shiftNum, names);
+        });
+      }
+    } catch (e) {
+      shiftGoaliesByShift = new Map();
+    }
+  }
   shiftTimesByShift = new Map();
   skatersCount = 4;
   activeModalPlayer = null;
@@ -326,6 +346,7 @@ function recordShiftStart(num = shiftNumber, now = Date.now()) {
   if (!shiftTimesByShift.has(num)) {
     shiftTimesByShift.set(num, { start: now, end: null });
   }
+  shiftGoaliesByShift.set(num, roster.filter(p => p.isGoalie).map(p => p.name));
 }
 
 function recordShiftEnd(num = shiftNumber, now = Date.now()) {
@@ -356,10 +377,11 @@ function save() {
     })
   ]);
   localStorage.setItem('hockeyShiftLines', JSON.stringify(serializedLines));
+  localStorage.setItem('hockeyShiftGoalies', JSON.stringify(Array.from(shiftGoaliesByShift.entries())));
 }
 
 function getActiveRoster() {
-  return roster.filter(p => !p.benched);
+  return roster.filter(p => !p.benched && !p.isGoalie);
 }
 
 function getSlice(start, count) {
@@ -393,6 +415,7 @@ function setSkatersCount(count) {
 function syncCurrentLine() {
   currentLine = getSlice(pointer, getSkatersCount());
   shiftLineByShift.set(shiftNumber, [...currentLine]);
+  shiftGoaliesByShift.set(shiftNumber, roster.filter(p => p.isGoalie).map(p => p.name));
 }
 
 function recordHistory() {
@@ -698,6 +721,31 @@ function closeRosterModal() {
   render();
 }
 
+function toggleGoaliePlayer(index) {
+  if (index < 0 || index >= roster.length) return;
+  const nextVal = !roster[index].isGoalie;
+  if (nextVal) {
+    roster.forEach((p, i) => {
+      if (i !== index && p.isGoalie) {
+        p.isGoalie = false;
+        p.benched = false;
+      }
+    });
+  }
+  roster[index].isGoalie = nextVal;
+  const active = getActiveRoster();
+  if (pointer >= active.length) pointer = 0;
+  syncCurrentLine();
+  save();
+  render();
+  renderRosterModal();
+}
+
+function modalRosterToggleGoalie() {
+  if (activeRosterIndex === null) return;
+  toggleGoaliePlayer(activeRosterIndex);
+}
+
 function toggleBenchPlayer(index) {
   if (index < 0 || index >= roster.length) return;
   roster[index].benched = !roster[index].benched;
@@ -757,6 +805,10 @@ function renderRosterModal(syncNameInput = false) {
       }
     };
   }
+  const goalieBtn = document.getElementById('rosterGoalieBtn');
+  if (goalieBtn) {
+    goalieBtn.innerText = player.isGoalie ? '🥅 Set as Skater' : '🥅 Mark as Goalie';
+  }
   const benchBtn = document.getElementById('rosterBenchBtn');
   if (benchBtn) {
     benchBtn.innerText = player.benched ? '🏒 Unbench Player' : '🪑 Bench Player';
@@ -785,6 +837,15 @@ function render() {
     badge.appendChild(nameSpan);
     onIceContainer.appendChild(badge);
   });
+  roster.filter(p => p.isGoalie).forEach(goalie => {
+    const badge = document.createElement('div');
+    badge.className = 'player-badge';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.innerText = '🥅 ' + goalie.name;
+    badge.appendChild(nameSpan);
+    onIceContainer.appendChild(badge);
+  });
 
   const upNextContainer = document.getElementById('upNext');
   upNextContainer.innerHTML = '';
@@ -802,14 +863,20 @@ function render() {
   roster.forEach((player, i) => {
     const row = document.createElement('div');
     row.className = 'roster-item'
-      + (onIceSet.has(player) ? ' roster-on-ice' : '')
+      + ((onIceSet.has(player) || player.isGoalie) ? ' roster-on-ice' : '')
       + (player.benched ? ' roster-benched' : '');
     row.title = 'Tap to edit player';
     row.onclick = () => openRosterModal(i);
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'player-name';
-    nameSpan.innerText = player.name;
+    if (player.isGoalie) {
+      const goalieBadge = document.createElement('span');
+      goalieBadge.className = 'roster-goalie-badge';
+      goalieBadge.innerText = '🥅';
+      nameSpan.appendChild(goalieBadge);
+    }
+    nameSpan.appendChild(document.createTextNode(player.name));
     if (player.benched) {
       const benchBadge = document.createElement('span');
       benchBadge.className = 'roster-benched-badge';
@@ -1386,11 +1453,15 @@ function renderScoreSheetAddModal() {
 
   const onIcePreview = document.getElementById('ssAddShiftOnIce');
   if (onIcePreview) {
-    const line = ssAddShift !== null
-      ? (shiftLineByShift.get(ssAddShift) || (ssAddShift === shiftNumber ? currentLine : []))
+    const skaters = ssAddShift !== null
+      ? (shiftLineByShift.get(ssAddShift) || (ssAddShift === shiftNumber ? currentLine : [])).map(p => p.name)
       : [];
-    if (line.length > 0) {
-      onIcePreview.innerText = 'On ice: ' + line.map(p => p.name).join(', ');
+    const goalies = ssAddShift !== null
+      ? (shiftGoaliesByShift.get(ssAddShift) || []).map(name => '🥅 ' + name)
+      : [];
+    const allNames = [...skaters, ...goalies];
+    if (allNames.length > 0) {
+      onIcePreview.innerText = 'On ice: ' + allNames.join(', ');
       onIcePreview.classList.remove('hidden');
     } else {
       onIcePreview.innerText = '';
@@ -1475,6 +1546,8 @@ if (typeof module !== 'undefined' && module.exports) {
     modalRosterRemovePlayer,
     toggleBenchPlayer,
     modalRosterToggleBench,
+    toggleGoaliePlayer,
+    modalRosterToggleGoalie,
     formatPlusMinus,
     formatStatsExport,
     openUsScoreModal,
