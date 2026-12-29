@@ -39,6 +39,8 @@ const scoreBoard = {
   }
 };
 
+// TODO: Derive player stats (goals, assists, plusMinus) directly from scoreSheet + shiftLineByShift
+// as the single source of truth instead of tracking duplicate totals on roster player objects.
 const scoreSheet = {
   shiftGoalsByShift: new Map(),
   shiftAssistsByShift: new Map(),
@@ -674,34 +676,6 @@ function fallbackCopy(text, callback) {
   callback();
 }
 
-function openPlayerModal(player) {
-  activeModalPlayer = player;
-  renderModal();
-}
-
-function closePlayerModal() {
-  activeModalPlayer = null;
-  renderModal();
-}
-
-function modalAdjustGoal(delta) {
-  if (!activeModalPlayer) return;
-  if (delta > 0) {
-    scorePlayerGoal(activeModalPlayer);
-  } else if (delta < 0) {
-    removePlayerGoal(activeModalPlayer);
-  }
-}
-
-function modalAdjustAssist(delta) {
-  if (!activeModalPlayer) return;
-  if (delta > 0) {
-    scorePlayerAssist(activeModalPlayer);
-  } else if (delta < 0) {
-    removePlayerAssist(activeModalPlayer);
-  }
-}
-
 function openRosterModal(index) {
   if (index < 0 || index >= roster.length) return;
   activeRosterIndex = index;
@@ -783,33 +757,10 @@ function renderRosterModal(syncNameInput = false) {
       }
     };
   }
-  document.getElementById('rosterGoalCount').innerText = player.goals;
-  document.getElementById('rosterGoalMinus').disabled = player.goals === 0;
-  document.getElementById('rosterAssistCount').innerText = player.assists;
-  document.getElementById('rosterAssistMinus').disabled = player.assists === 0;
-  document.getElementById('rosterPmCount').innerText = formatPlusMinus(player.plusMinus);
   const benchBtn = document.getElementById('rosterBenchBtn');
   if (benchBtn) {
     benchBtn.innerText = player.benched ? '🏒 Unbench Player' : '🪑 Bench Player';
   }
-  modal.classList.remove('hidden');
-}
-
-function renderModal() {
-  if (typeof document === 'undefined') return;
-  const modal = document.getElementById('playerModal');
-  if (!modal) return;
-  if (!activeModalPlayer) {
-    modal.classList.add('hidden');
-    return;
-  }
-  const sGoals = getCurrentShiftGoals().get(activeModalPlayer) || 0;
-  const sAssists = getCurrentShiftAssists().get(activeModalPlayer) || 0;
-  document.getElementById('modalPlayerName').innerText = activeModalPlayer.name;
-  document.getElementById('modalGoalCount').innerText = sGoals;
-  document.getElementById('modalGoalMinus').disabled = sGoals === 0;
-  document.getElementById('modalAssistCount').innerText = sAssists;
-  document.getElementById('modalAssistMinus').disabled = sAssists === 0;
   modal.classList.remove('hidden');
 }
 
@@ -828,34 +779,10 @@ function render() {
   currentLine.forEach(player => {
     const badge = document.createElement('div');
     badge.className = 'player-badge';
-    badge.onclick = () => openPlayerModal(player);
 
     const nameSpan = document.createElement('span');
     nameSpan.innerText = player.name;
     badge.appendChild(nameSpan);
-
-    const sGoals = getCurrentShiftGoals().get(player) || 0;
-    const sAssists = getCurrentShiftAssists().get(player) || 0;
-    if (sGoals > 0 || sAssists > 0) {
-      const pills = document.createElement('div');
-      pills.className = 'shift-pills';
-
-      if (sGoals > 0) {
-        const gPill = document.createElement('span');
-        gPill.className = 'goal-pill';
-        gPill.innerText = '🚨 ' + sGoals;
-        pills.appendChild(gPill);
-      }
-
-      if (sAssists > 0) {
-        const aPill = document.createElement('span');
-        aPill.className = 'assist-pill';
-        aPill.innerText = '🍎 ' + sAssists;
-        pills.appendChild(aPill);
-      }
-
-      badge.appendChild(pills);
-    }
     onIceContainer.appendChild(badge);
   });
 
@@ -890,29 +817,9 @@ function render() {
       nameSpan.appendChild(benchBadge);
     }
     row.appendChild(nameSpan);
-
-    const rightDiv = document.createElement('div');
-    rightDiv.className = 'roster-right';
-
-    const gBadge = document.createElement('span');
-    gBadge.className = 'stat-badge stat-goals';
-    gBadge.innerText = 'G: ' + player.goals;
-
-    const aBadge = document.createElement('span');
-    aBadge.className = 'stat-badge stat-assists';
-    aBadge.innerText = 'A: ' + player.assists;
-
-    const pmClass = player.plusMinus > 0 ? 'stat-plus' : (player.plusMinus < 0 ? 'stat-minus' : 'stat-even');
-    const pmBadge = document.createElement('span');
-    pmBadge.className = 'stat-badge ' + pmClass;
-    pmBadge.innerText = formatPlusMinus(player.plusMinus);
-
-    rightDiv.append(gBadge, aBadge, pmBadge);
-    row.appendChild(rightDiv);
     rosterContainer.appendChild(row);
   });
 
-  renderModal();
   renderRosterModal();
 }
 
@@ -1560,10 +1467,6 @@ if (typeof module !== 'undefined' && module.exports) {
     randomizeRoster,
     nextShift,
     prevShift,
-    openPlayerModal,
-    closePlayerModal,
-    modalAdjustGoal,
-    modalAdjustAssist,
     openRosterModal,
     closeRosterModal,
     modalRosterAdjustGoal,

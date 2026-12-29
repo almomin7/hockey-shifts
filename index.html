@@ -77,32 +77,6 @@
     </div>
   </div>
 
-  <!-- Player Shift Stats Modal -->
-  <div id="playerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalPlayerName">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modalPlayerName"></h3>
-      </div>
-      <div class="modal-stat-row">
-        <span class="modal-stat-label">🚨 Goals</span>
-        <div class="modal-stat-controls">
-          <button id="modalGoalMinus" type="button" class="btn-modal-step" onclick="modalAdjustGoal(-1)">−</button>
-          <span id="modalGoalCount" class="modal-stat-value">0</span>
-          <button id="modalGoalPlus" type="button" class="btn-modal-step" onclick="modalAdjustGoal(1)">+</button>
-        </div>
-      </div>
-      <div class="modal-stat-row">
-        <span class="modal-stat-label">🍎 Assists</span>
-        <div class="modal-stat-controls">
-          <button id="modalAssistMinus" type="button" class="btn-modal-step" onclick="modalAdjustAssist(-1)">−</button>
-          <span id="modalAssistCount" class="modal-stat-value">0</span>
-          <button id="modalAssistPlus" type="button" class="btn-modal-step" onclick="modalAdjustAssist(1)">+</button>
-        </div>
-      </div>
-      <button type="button" class="btn-modal-close" onclick="closePlayerModal()">Close</button>
-    </div>
-  </div>
-
   <!-- Roster Player Edit Modal -->
   <div id="rosterModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rosterModalTitle">
     <div class="modal-card">
@@ -112,30 +86,6 @@
       <div class="modal-name-row">
         <label for="rosterModalNameInput" class="modal-input-label">Name</label>
         <input type="text" id="rosterModalNameInput" class="modal-name-input" placeholder="Player name" onkeydown="if(event.key==='Enter'){this.blur();}">
-      </div>
-      <div class="modal-stat-row">
-        <span class="modal-stat-label">🚨 Goals</span>
-        <div class="modal-stat-controls">
-          <button id="rosterGoalMinus" type="button" class="btn-modal-step" onclick="modalRosterAdjustGoal(-1)">−</button>
-          <span id="rosterGoalCount" class="modal-stat-value">0</span>
-          <button id="rosterGoalPlus" type="button" class="btn-modal-step" onclick="modalRosterAdjustGoal(1)">+</button>
-        </div>
-      </div>
-      <div class="modal-stat-row">
-        <span class="modal-stat-label">🍎 Assists</span>
-        <div class="modal-stat-controls">
-          <button id="rosterAssistMinus" type="button" class="btn-modal-step" onclick="modalRosterAdjustAssist(-1)">−</button>
-          <span id="rosterAssistCount" class="modal-stat-value">0</span>
-          <button id="rosterAssistPlus" type="button" class="btn-modal-step" onclick="modalRosterAdjustAssist(1)">+</button>
-        </div>
-      </div>
-      <div class="modal-stat-row">
-        <span class="modal-stat-label">📊 +/-</span>
-        <div class="modal-stat-controls">
-          <button id="rosterPmMinus" type="button" class="btn-modal-step" onclick="modalRosterAdjustPlusMinus(-1)">−</button>
-          <span id="rosterPmCount" class="modal-stat-value">0</span>
-          <button id="rosterPmPlus" type="button" class="btn-modal-step" onclick="modalRosterAdjustPlusMinus(1)">+</button>
-        </div>
       </div>
       <div class="modal-actions">
         <button type="button" id="rosterBenchBtn" class="btn-modal-bench" onclick="modalRosterToggleBench()">🪑 Bench Player</button>

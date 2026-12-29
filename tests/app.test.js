@@ -297,30 +297,6 @@ describe('Suite 3: Scoring, Goal Removal & +/- Accounting', () => {
     assert.equal(assister.assists, 1);
   });
 
-  it('modal controls adjust current-shift goals and assists and keep modal open until closed', () => {
-    const player = app.getState().currentLine[0];
-    app.openPlayerModal(player);
-    assert.equal(app.getState().activeModalPlayer, player);
-
-    app.modalAdjustGoal(1);
-    app.modalAdjustAssist(1);
-    app.modalAdjustAssist(1);
-    assert.equal(app.getState().activeModalPlayer, player);
-    assert.equal(player.goals, 1);
-    assert.equal(player.assists, 2);
-    assert.equal(player.plusMinus, 1);
-
-    app.modalAdjustGoal(-1);
-    app.modalAdjustAssist(-1);
-    assert.equal(app.getState().activeModalPlayer, player);
-    assert.equal(player.goals, 0);
-    assert.equal(player.assists, 1);
-    assert.equal(player.plusMinus, 0);
-
-    app.closePlayerModal();
-    assert.equal(app.getState().activeModalPlayer, null);
-  });
-
   it('adjustPlayerGoal, adjustPlayerAssist, and adjustPlayerPlusMinus adjust individual stats and clamp at 0', () => {
     app.adjustPlayerGoal(0, 2);
     assert.equal(app.getState().roster[0].goals, 2);
