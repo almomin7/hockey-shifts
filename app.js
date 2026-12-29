@@ -278,6 +278,7 @@ let ssAddTeam = null;
 let ssAddShift = null;
 let ssAddScorer = null;
 let ssAddAssists = new Set();
+let swapModalSourceIndex = null;
 let selectedUsScorer = null;
 let selectedUsAssists = new Set();
 let showAllUsScorers = false;
@@ -816,6 +817,63 @@ function renderRosterModal(syncNameInput = false) {
   modal.classList.remove('hidden');
 }
 
+function swapPlayers(indexA, indexB) {
+  if (indexA < 0 || indexA >= roster.length || indexB < 0 || indexB >= roster.length) return false;
+  if (indexA === indexB) return false;
+  const temp = roster[indexA];
+  roster[indexA] = roster[indexB];
+  roster[indexB] = temp;
+  syncCurrentLine();
+  save();
+  render();
+  return true;
+}
+
+function openSwapModal(rosterIndex) {
+  if (rosterIndex < 0 || rosterIndex >= roster.length) return;
+  if (roster[rosterIndex].isGoalie) return;
+  swapModalSourceIndex = rosterIndex;
+  renderSwapModal();
+}
+
+function closeSwapModal() {
+  swapModalSourceIndex = null;
+  renderSwapModal();
+}
+
+function confirmSwapPlayer(targetIndex) {
+  if (swapModalSourceIndex === null) return;
+  swapPlayers(swapModalSourceIndex, targetIndex);
+  closeSwapModal();
+}
+
+function renderSwapModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('swapPlayerModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', swapModalSourceIndex === null);
+  if (swapModalSourceIndex === null) return;
+
+  const sourcePlayer = roster[swapModalSourceIndex];
+  const title = document.getElementById('swapPlayerModalTitle');
+  if (title && sourcePlayer) {
+    title.innerText = 'Swap ' + sourcePlayer.name;
+  }
+
+  const container = document.getElementById('swapPlayerChips');
+  if (!container) return;
+  container.innerHTML = '';
+  roster.forEach((p, i) => {
+    if (i === swapModalSourceIndex || p.isGoalie || p.benched) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'player-chip';
+    btn.innerText = p.name;
+    btn.onclick = () => confirmSwapPlayer(i);
+    container.appendChild(btn);
+  });
+}
+
 function render() {
   if (typeof document === 'undefined') return;
   const count = getSkatersCount();
@@ -831,6 +889,7 @@ function render() {
   currentLine.forEach(player => {
     const badge = document.createElement('div');
     badge.className = 'player-badge';
+    badge.onclick = () => openSwapModal(roster.indexOf(player));
 
     const nameSpan = document.createElement('span');
     nameSpan.innerText = player.name;
@@ -1548,6 +1607,10 @@ if (typeof module !== 'undefined' && module.exports) {
     modalRosterToggleBench,
     toggleGoaliePlayer,
     modalRosterToggleGoalie,
+    swapPlayers,
+    openSwapModal,
+    closeSwapModal,
+    confirmSwapPlayer,
     formatPlusMinus,
     formatStatsExport,
     openUsScoreModal,

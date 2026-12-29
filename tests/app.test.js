@@ -544,6 +544,17 @@ describe('Suite 4: Roster Management', () => {
     assert.equal(second.isGoalie, true);
     assert.equal(app.getState().roster.filter(p => p.isGoalie).length, 1);
   });
+
+  it('swapPlayers exchanges positions in roster and updates currentLine', () => {
+    const beforeFirst = app.getState().roster[0];
+    const beforeFifth = app.getState().roster[4];
+
+    assert.equal(app.swapPlayers(0, 4), true);
+    assert.equal(app.getState().roster[0], beforeFifth);
+    assert.equal(app.getState().roster[4], beforeFirst);
+    assert.equal(app.getState().currentLine[0], beforeFifth);
+    assert.equal(app.getState().currentLine.includes(beforeFirst), false);
+  });
 });
 
 describe('Suite 5: Formatting & Export Logic', () => {

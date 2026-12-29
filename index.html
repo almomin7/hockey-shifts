@@ -220,6 +220,20 @@
     </div>
   </div>
 
+  <!-- Swap Player Modal -->
+  <div id="swapPlayerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="swapPlayerModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="swapPlayerModalTitle">Swap Player</h3>
+      </div>
+      <div class="us-attr-section">
+        <div class="us-attr-label">Select player to swap in</div>
+        <div id="swapPlayerChips" class="chip-grid"></div>
+      </div>
+      <button type="button" class="btn-modal-close" onclick="closeSwapModal()">Cancel</button>
+    </div>
+  </div>
+
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
