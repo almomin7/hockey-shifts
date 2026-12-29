@@ -64,6 +64,7 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 
 /* Player Shift Stats Modal */
 .modal-overlay { position: fixed; inset: 0; background: rgba(26, 32, 44, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+.hidden,
 .modal-overlay.hidden { display: none; }
 .modal-card { background: white; width: 100%; max-width: 340px; border-radius: 14px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
 .modal-header { text-align: center; margin-bottom: 16px; }
@@ -265,4 +266,26 @@ button:disabled { background: #cbd5e0; color: #718096; cursor: not-allowed; }
 }
 .scoresheet-item.scoresheet-item-us .scoresheet-item-scorer {
   color: #ffffff;
+}
+.scoresheet-top-actions {
+  margin-bottom: 10px;
+}
+.scoresheet-top-actions .btn-score-add {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 0.95rem;
+}
+.scoresheet-item {
+  cursor: pointer;
+}
+.scoresheet-item:hover {
+  opacity: 0.92;
+}
+.ss-shift-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.9rem;
+  background: #fff;
 }

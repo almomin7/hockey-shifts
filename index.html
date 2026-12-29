@@ -202,8 +202,70 @@
       <div class="modal-header">
         <h3 id="scoreSheetModalTitle">Scoresheet</h3>
       </div>
+      <div class="scoresheet-top-actions">
+        <button type="button" id="btnAddScoreSheetGoal" class="btn-score-add" onclick="openScoreSheetAddModal()">+ Add Goal</button>
+      </div>
       <div id="scoreSheetList" class="scoresheet-list"></div>
       <button type="button" class="btn-modal-close" onclick="closeScoreSheetModal()">Close</button>
+    </div>
+  </div>
+
+  <!-- Stacked Edit Scoresheet Entry Modal -->
+  <div id="scoreSheetEditModal" class="modal-overlay modal-stacked hidden" role="dialog" aria-modal="true" aria-labelledby="scoreSheetEditModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="scoreSheetEditModalTitle">Edit Goal</h3>
+      </div>
+      <div id="ssEditUsFields">
+        <div class="us-attr-section">
+          <div class="us-attr-label">Goal Scorer (leave unselected for Unattributed)</div>
+          <div id="ssEditScorerChips" class="chip-grid"></div>
+        </div>
+        <div class="us-attr-section">
+          <div class="us-attr-label">Assists (optional)</div>
+          <div id="ssEditAssistChips" class="chip-grid"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="ssEditRemoveBtn" class="btn-modal-remove" onclick="removeCurrentScoreSheetEntry()">🗑️ Remove Goal</button>
+        <button type="button" class="btn-modal-close" onclick="closeScoreSheetEditModal()">Cancel</button>
+        <button type="button" id="ssEditSaveBtn" class="btn-score-add" onclick="saveScoreSheetEdit()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stacked Add Scoresheet Goal Modal -->
+  <div id="scoreSheetAddModal" class="modal-overlay modal-stacked hidden" role="dialog" aria-modal="true" aria-labelledby="scoreSheetAddModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="scoreSheetAddModalTitle">Add Goal to Scoresheet</h3>
+      </div>
+      <div class="us-attr-section">
+        <div class="us-attr-label">Team (required)</div>
+        <div class="chip-grid">
+          <button type="button" id="ssAddTeamUs" class="player-chip" onclick="selectScoreSheetAddTeam('us')">BYH Mite Gold</button>
+          <button type="button" id="ssAddTeamOpp" class="player-chip" onclick="selectScoreSheetAddTeam('opp')">Opponent</button>
+        </div>
+      </div>
+      <div class="us-attr-section">
+        <label for="ssAddShiftSelect" class="us-attr-label">Shift (optional)</label>
+        <select id="ssAddShiftSelect" class="ss-shift-select" onchange="setScoreSheetAddShift(this.value)"></select>
+        <div id="ssAddShiftOnIce" class="scoresheet-item-assists hidden"></div>
+      </div>
+      <div id="ssAddUsFields" class="hidden">
+        <div class="us-attr-section">
+          <div class="us-attr-label">Goal Scorer (optional)</div>
+          <div id="ssAddScorerChips" class="chip-grid"></div>
+        </div>
+        <div class="us-attr-section">
+          <div class="us-attr-label">Assists (optional)</div>
+          <div id="ssAddAssistChips" class="chip-grid"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-close" onclick="closeScoreSheetAddModal()">Cancel</button>
+        <button type="button" id="ssAddSaveBtn" class="btn-score-add" onclick="confirmScoreSheetAddGoal()">Save Goal</button>
+      </div>
     </div>
   </div>
 

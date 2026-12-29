@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hockey-shifts-v1';
+const CACHE_NAME = 'hockey-shifts-v2';
 const ASSETS = [
   './',
   './index.html',

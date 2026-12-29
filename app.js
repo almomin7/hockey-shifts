@@ -261,6 +261,15 @@ let usScoreModalOpen = false;
 let usGoalAttrModalOpen = false;
 let oppScoreModalOpen = false;
 let scoreSheetModalOpen = false;
+let ssEditModalOpen = false;
+let ssEditingEntry = null;
+let ssEditScorer = null;
+let ssEditAssists = new Set();
+let ssAddModalOpen = false;
+let ssAddTeam = null;
+let ssAddShift = null;
+let ssAddScorer = null;
+let ssAddAssists = new Set();
 let selectedUsScorer = null;
 let selectedUsAssists = new Set();
 let showAllUsScorers = false;
@@ -1109,11 +1118,13 @@ function renderScoreSheetModal() {
   entries.forEach(entry => {
     const item = document.createElement('div');
     item.className = 'scoresheet-item' + (entry.type !== 'opp_goal' ? ' scoresheet-item-us' : '');
+    item.title = 'Tap to edit goal';
+    item.onclick = () => openScoreSheetEditModal(entry);
 
     const header = document.createElement('div');
     header.className = 'scoresheet-item-header';
     const shiftSpan = document.createElement('span');
-    shiftSpan.innerText = 'Shift #' + entry.shiftNumber;
+    shiftSpan.innerText = entry.shiftNumber ? 'Shift #' + entry.shiftNumber : 'No shift';
     const timeSpan = document.createElement('span');
     timeSpan.innerText = formatTime(entry.time);
     header.appendChild(shiftSpan);
@@ -1146,6 +1157,367 @@ function renderScoreSheetModal() {
 
     list.appendChild(item);
   });
+}
+
+function findPlayerByName(name) {
+  return roster.find(p => p.name === name) || null;
+}
+
+function removeGoalEntry(entry) {
+  if (!entry) return false;
+  const shiftNum = entry.shiftNumber;
+  const line = shiftLineByShift.get(shiftNum) || [];
+
+  if (entry.type === 'opp_goal') {
+    if (!scoreBoard.addOppGoal(-1)) return false;
+    const prevGa = scoreSheet.shiftGaByShift.get(shiftNum) || 0;
+    scoreSheet.shiftGaByShift.set(shiftNum, Math.max(0, prevGa - 1));
+    const gaTimes = scoreSheet.shiftGaTimesByShift.get(shiftNum);
+    if (gaTimes) {
+      const idx = gaTimes.indexOf(entry.time);
+      if (idx >= 0) gaTimes.splice(idx, 1);
+      else if (gaTimes.length > 0) gaTimes.pop();
+    }
+    line.forEach(p => { p.plusMinus++; });
+    save();
+    render();
+    renderScoreSheetModal();
+    return true;
+  }
+
+  // Team goal (attributed or unattributed)
+  if (entry.scorer === 'Unattributed') {
+    const uTimes = scoreSheet.shiftUnattributedGoalTimesByShift.get(shiftNum);
+    if (uTimes) {
+      const idx = uTimes.indexOf(entry.time);
+      if (idx >= 0) uTimes.splice(idx, 1);
+      else if (uTimes.length > 0) uTimes.pop();
+    }
+    line.forEach(p => { p.plusMinus--; });
+  } else {
+    const scorer = findPlayerByName(entry.scorer);
+    if (scorer) {
+      scoreSheet.removeGoal(shiftNum, scorer, line);
+    } else {
+      line.forEach(p => { p.plusMinus--; });
+    }
+    // Remove associated shift assists listed on entry
+    if (Array.isArray(entry.assists)) {
+      entry.assists.forEach(aName => {
+        const aPlayer = findPlayerByName(aName);
+        if (aPlayer) scoreSheet.removeAssist(shiftNum, aPlayer);
+      });
+    }
+  }
+  scoreBoard.addUsGoal(-1);
+  save();
+  render();
+  renderScoreSheetModal();
+  return true;
+}
+
+function updateGoalEntry(entry, newScorer, newAssists) {
+  if (!entry || entry.type !== 'goal') return false;
+  const shiftNum = entry.shiftNumber;
+  const ts = entry.time;
+  const line = shiftLineByShift.get(shiftNum) || [];
+
+  // Remove old entry first (without double-rendering)
+  if (entry.scorer === 'Unattributed') {
+    const uTimes = scoreSheet.shiftUnattributedGoalTimesByShift.get(shiftNum);
+    if (uTimes) {
+      const idx = uTimes.indexOf(ts);
+      if (idx >= 0) uTimes.splice(idx, 1);
+    }
+    line.forEach(p => { p.plusMinus--; });
+  } else {
+    const oldScorer = findPlayerByName(entry.scorer);
+    if (oldScorer) scoreSheet.removeGoal(shiftNum, oldScorer, line);
+    else line.forEach(p => { p.plusMinus--; });
+    if (Array.isArray(entry.assists)) {
+      entry.assists.forEach(aName => {
+        const aPlayer = findPlayerByName(aName);
+        if (aPlayer) scoreSheet.removeAssist(shiftNum, aPlayer);
+      });
+    }
+  }
+
+  // Record updated entry with same shift & timestamp
+  if (newScorer) {
+    scoreSheet.recordGoal(shiftNum, newScorer, line, ts);
+  } else {
+    scoreSheet.recordUnattributedGoal(shiftNum, line, ts);
+  }
+  if (Array.isArray(newAssists)) {
+    newAssists.forEach(aPlayer => {
+      if (aPlayer && aPlayer !== newScorer) {
+        scoreSheet.recordAssist(shiftNum, aPlayer, ts);
+      }
+    });
+  }
+
+  save();
+  render();
+  renderScoreSheetModal();
+  return true;
+}
+
+function addScoreSheetGoal(team, targetShift, scorer, assists) {
+  if (team !== 'us' && team !== 'opp') return false;
+  const shiftNum = targetShift || null;
+  const line = shiftNum ? (shiftLineByShift.get(shiftNum) || (shiftNum === shiftNumber ? currentLine : [])) : [];
+  const ts = Date.now();
+
+  if (team === 'opp') {
+    scoreBoard.addOppGoal(1);
+    scoreSheet.recordOppGoal(shiftNum, 1, line, ts);
+  } else {
+    if (scorer) {
+      scoreSheet.recordGoal(shiftNum, scorer, line, ts);
+    } else {
+      scoreSheet.recordUnattributedGoal(shiftNum, line, ts);
+    }
+    scoreBoard.addUsGoal(1);
+    if (Array.isArray(assists)) {
+      assists.forEach(aPlayer => {
+        if (aPlayer && aPlayer !== scorer) {
+          scoreSheet.recordAssist(shiftNum, aPlayer, ts);
+        }
+      });
+    }
+  }
+
+  save();
+  render();
+  renderScoreSheetModal();
+  return true;
+}
+
+function openScoreSheetEditModal(entry) {
+  if (!entry) return;
+  ssEditingEntry = entry;
+  ssEditScorer = entry.type === 'goal' && entry.scorer !== 'Unattributed' ? findPlayerByName(entry.scorer) : null;
+  ssEditAssists = new Set(
+    entry.type === 'goal' && Array.isArray(entry.assists)
+      ? entry.assists.map(findPlayerByName).filter(Boolean)
+      : []
+  );
+  ssEditModalOpen = true;
+  renderScoreSheetEditModal();
+}
+
+function closeScoreSheetEditModal() {
+  ssEditModalOpen = false;
+  ssEditingEntry = null;
+  ssEditScorer = null;
+  ssEditAssists = new Set();
+  renderScoreSheetEditModal();
+}
+
+function selectSsEditScorer(player) {
+  ssEditScorer = ssEditScorer === player ? null : player;
+  if (ssEditScorer) ssEditAssists.delete(ssEditScorer);
+  renderScoreSheetEditModal();
+}
+
+function toggleSsEditAssist(player) {
+  if (player === ssEditScorer) return;
+  if (ssEditAssists.has(player)) ssEditAssists.delete(player);
+  else ssEditAssists.add(player);
+  renderScoreSheetEditModal();
+}
+
+function saveScoreSheetEdit() {
+  if (ssEditingEntry && ssEditingEntry.type === 'goal') {
+    updateGoalEntry(ssEditingEntry, ssEditScorer, Array.from(ssEditAssists));
+  }
+  closeScoreSheetEditModal();
+}
+
+function removeCurrentScoreSheetEntry() {
+  if (ssEditingEntry) {
+    removeGoalEntry(ssEditingEntry);
+  }
+  closeScoreSheetEditModal();
+}
+
+function renderScoreSheetEditModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('scoreSheetEditModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !ssEditModalOpen);
+  if (!ssEditModalOpen || !ssEditingEntry) return;
+
+  const title = document.getElementById('scoreSheetEditModalTitle');
+  if (title) {
+    title.innerText = ssEditingEntry.type === 'opp_goal'
+      ? 'Edit Opponent Goal (Shift #' + ssEditingEntry.shiftNumber + ')'
+      : 'Edit Goal (Shift #' + ssEditingEntry.shiftNumber + ')';
+  }
+  const usFields = document.getElementById('ssEditUsFields');
+  const saveBtn = document.getElementById('ssEditSaveBtn');
+  if (usFields) usFields.classList.toggle('hidden', ssEditingEntry.type === 'opp_goal');
+  if (saveBtn) saveBtn.classList.toggle('hidden', ssEditingEntry.type === 'opp_goal');
+
+  if (ssEditingEntry.type !== 'goal') return;
+
+  const scorerContainer = document.getElementById('ssEditScorerChips');
+  if (scorerContainer) {
+    scorerContainer.innerHTML = '';
+    roster.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip' + (ssEditScorer === p ? ' selected' : '');
+      btn.innerText = p.name;
+      btn.onclick = () => selectSsEditScorer(p);
+      scorerContainer.appendChild(btn);
+    });
+  }
+
+  const assistContainer = document.getElementById('ssEditAssistChips');
+  if (assistContainer) {
+    assistContainer.innerHTML = '';
+    roster.filter(p => p !== ssEditScorer).forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip' + (ssEditAssists.has(p) ? ' selected' : '');
+      btn.innerText = p.name;
+      btn.onclick = () => toggleSsEditAssist(p);
+      assistContainer.appendChild(btn);
+    });
+  }
+}
+
+function openScoreSheetAddModal() {
+  ssAddModalOpen = true;
+  ssAddTeam = null;
+  ssAddShift = null;
+  ssAddScorer = null;
+  ssAddAssists = new Set();
+  renderScoreSheetAddModal();
+}
+
+function closeScoreSheetAddModal() {
+  ssAddModalOpen = false;
+  ssAddTeam = null;
+  ssAddShift = null;
+  ssAddScorer = null;
+  ssAddAssists = new Set();
+  renderScoreSheetAddModal();
+}
+
+function selectScoreSheetAddTeam(team) {
+  ssAddTeam = team;
+  if (team !== 'us') {
+    ssAddScorer = null;
+    ssAddAssists = new Set();
+  }
+  renderScoreSheetAddModal();
+}
+
+function setScoreSheetAddShift(val) {
+  ssAddShift = val ? parseInt(val) : null;
+  renderScoreSheetAddModal();
+}
+
+function selectSsAddScorer(player) {
+  ssAddScorer = ssAddScorer === player ? null : player;
+  if (ssAddScorer) ssAddAssists.delete(ssAddScorer);
+  renderScoreSheetAddModal();
+}
+
+function toggleSsAddAssist(player) {
+  if (player === ssAddScorer) return;
+  if (ssAddAssists.has(player)) ssAddAssists.delete(player);
+  else ssAddAssists.add(player);
+  renderScoreSheetAddModal();
+}
+
+function confirmScoreSheetAddGoal() {
+  if (!ssAddTeam) return;
+  addScoreSheetGoal(ssAddTeam, ssAddShift, ssAddScorer, Array.from(ssAddAssists));
+  closeScoreSheetAddModal();
+}
+
+function renderScoreSheetAddModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('scoreSheetAddModal');
+  if (!modal) return;
+  modal.classList.toggle('hidden', !ssAddModalOpen);
+  if (!ssAddModalOpen) return;
+
+  const usBtn = document.getElementById('ssAddTeamUs');
+  const oppBtn = document.getElementById('ssAddTeamOpp');
+  if (usBtn) usBtn.classList.toggle('selected', ssAddTeam === 'us');
+  if (oppBtn) oppBtn.classList.toggle('selected', ssAddTeam === 'opp');
+
+  const saveBtn = document.getElementById('ssAddSaveBtn');
+  if (saveBtn) saveBtn.disabled = !ssAddTeam;
+
+  const usFields = document.getElementById('ssAddUsFields');
+  if (usFields) usFields.classList.toggle('hidden', ssAddTeam !== 'us');
+
+  const shiftSelect = document.getElementById('ssAddShiftSelect');
+  if (shiftSelect) {
+    shiftSelect.innerHTML = '';
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.innerText = 'Select shift (optional)';
+    if (ssAddShift === null) noneOpt.selected = true;
+    shiftSelect.appendChild(noneOpt);
+    const shiftSet = new Set(Array.from(shiftLineByShift.keys()));
+    shiftSet.add(shiftNumber);
+    const sorted = Array.from(shiftSet).sort((a, b) => a - b);
+    sorted.forEach(num => {
+      const opt = document.createElement('option');
+      opt.value = num.toString();
+      opt.innerText = 'Shift #' + num + (num === shiftNumber ? ' (current)' : '');
+      if (num === ssAddShift) opt.selected = true;
+      shiftSelect.appendChild(opt);
+    });
+  }
+
+  const onIcePreview = document.getElementById('ssAddShiftOnIce');
+  if (onIcePreview) {
+    const line = ssAddShift !== null
+      ? (shiftLineByShift.get(ssAddShift) || (ssAddShift === shiftNumber ? currentLine : []))
+      : [];
+    if (line.length > 0) {
+      onIcePreview.innerText = 'On ice: ' + line.map(p => p.name).join(', ');
+      onIcePreview.classList.remove('hidden');
+    } else {
+      onIcePreview.innerText = '';
+      onIcePreview.classList.add('hidden');
+    }
+  }
+
+  if (ssAddTeam !== 'us') return;
+
+  const scorerContainer = document.getElementById('ssAddScorerChips');
+  if (scorerContainer) {
+    scorerContainer.innerHTML = '';
+    roster.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip' + (ssAddScorer === p ? ' selected' : '');
+      btn.innerText = p.name;
+      btn.onclick = () => selectSsAddScorer(p);
+      scorerContainer.appendChild(btn);
+    });
+  }
+
+  const assistContainer = document.getElementById('ssAddAssistChips');
+  if (assistContainer) {
+    assistContainer.innerHTML = '';
+    roster.filter(p => p !== ssAddScorer).forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip' + (ssAddAssists.has(p) ? ' selected' : '');
+      btn.innerText = p.name;
+      btn.onclick = () => toggleSsAddAssist(p);
+      assistContainer.appendChild(btn);
+    });
+  }
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1209,6 +1581,17 @@ if (typeof module !== 'undefined' && module.exports) {
     closeOppScoreModal,
     openScoreSheetModal,
     closeScoreSheetModal,
+    removeGoalEntry,
+    updateGoalEntry,
+    addScoreSheetGoal,
+    openScoreSheetEditModal,
+    closeScoreSheetEditModal,
+    saveScoreSheetEdit,
+    removeCurrentScoreSheetEntry,
+    openScoreSheetAddModal,
+    closeScoreSheetAddModal,
+    selectScoreSheetAddTeam,
+    confirmScoreSheetAddGoal,
     oppScoreModalIncrement,
     oppScoreModalDecrement,
     usScoreModalIncrement,

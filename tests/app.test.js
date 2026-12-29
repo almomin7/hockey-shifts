@@ -640,6 +640,48 @@ describe('Suite 6: scoreBoard & scoreSheet Abstractions', () => {
     assert.equal(entries.some(e => e.type === 'goal' && e.scorer === state.currentLine[0].name), true);
     assert.equal(entries.some(e => e.type === 'opp_goal'), true);
   });
+
+  it('supports editing scorer (including Unattributed), removing, and adding goals via scoresheet', () => {
+    const state = app.getState();
+    const p1 = state.currentLine[0];
+    const p2 = state.currentLine[1];
+
+    // Add a goal directly via scoresheet for "us" team
+    app.addScoreSheetGoal('us', 1, p1, [p2]);
+    assert.equal(app.scoreBoard.usGoals, 1);
+    assert.equal(p1.goals, 1);
+    assert.equal(p2.assists, 1);
+
+    // Edit scorer to Unattributed and remove assist
+    let entries = app.scoreSheet.getEntries();
+    app.updateGoalEntry(entries[0], null, []);
+    assert.equal(app.scoreBoard.usGoals, 1);
+    assert.equal(p1.goals, 0);
+    assert.equal(p2.assists, 0);
+    entries = app.scoreSheet.getEntries();
+    assert.equal(entries[0].scorer, 'Unattributed');
+
+    // Edit scorer back to p2
+    app.updateGoalEntry(entries[0], p2, []);
+    assert.equal(p2.goals, 1);
+    entries = app.scoreSheet.getEntries();
+    assert.equal(entries[0].scorer, p2.name);
+
+    // Remove the goal from scoresheet and verify scoreboard updates
+    app.removeGoalEntry(entries[0]);
+    assert.equal(app.scoreBoard.usGoals, 0);
+    assert.equal(p2.goals, 0);
+    assert.equal(app.scoreSheet.getEntries().length, 0);
+
+    // Add opponent goal via scoresheet and remove it
+    app.addScoreSheetGoal('opp', 1);
+    assert.equal(app.scoreBoard.oppGoals, 1);
+    entries = app.scoreSheet.getEntries();
+    assert.equal(entries[0].type, 'opp_goal');
+    app.removeGoalEntry(entries[0]);
+    assert.equal(app.scoreBoard.oppGoals, 0);
+    assert.equal(app.scoreSheet.getEntries().length, 0);
+  });
 });
 
 describe('Suite 7: Home Scoreboard Modal', () => {
